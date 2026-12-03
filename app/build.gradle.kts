@@ -1,6 +1,32 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.room)
+}
+
+val localProperties = Properties().apply {
+    val contents = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties"))
+    contents.asBytes.orNull?.inputStream()?.use { load(it) }
+}
+
+fun Properties.apiKey(name: String): String = getProperty(name, "").trim().buildConfigString()
+
+fun String.buildConfigString(): String = buildString {
+    append('"')
+    for (character in this@buildConfigString) {
+        append(when (character) {
+            '"' -> "\\\""
+            '\\' -> "\\\\"
+            '\n' -> "\\n"
+            '\r' -> "\\r"
+            '\t' -> "\\t"
+            else -> if (character.isISOControl()) "\\%03o".format(character.code) else character
+        })
+    }
+    append('"')
 }
 
 android {
@@ -17,9 +43,16 @@ android {
         versionName = "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "MODO_DEMO", "false")
+        buildConfigField("String", "GEOAPIFY_API_KEY", localProperties.apiKey("GEOAPIFY_API_KEY"))
+        buildConfigField("String", "CALENDARIFIC_API_KEY", localProperties.apiKey("CALENDARIFIC_API_KEY"))
     }
 
     buildTypes {
+        debug {
+            val demo = localProperties.getProperty("MODO_DEMO", "").trim().equals("true", ignoreCase = true)
+            buildConfigField("boolean", "MODO_DEMO", demo.toString())
+        }
         release {
             optimization {
                 enable = true
@@ -34,10 +67,27 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
+room {
+    schemaDirectory("$projectDir/schemas")
+}
+
 dependencies {
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.kotlinx.coroutines.android)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.okhttp.mockwebserver)
+    androidTestImplementation(libs.androidx.room.testing)
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.3")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
