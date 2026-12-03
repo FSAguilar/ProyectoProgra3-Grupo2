@@ -9,7 +9,7 @@ import com.example.vamospues.data.QrRepository
 import com.example.vamospues.data.VamosPuesDependencias
 import com.example.vamospues.data.lobbies.IdentidadLocal
 import com.example.vamospues.data.lobbies.LobbiesRepository
-import com.example.vamospues.data.local.lobby.CodigosEstado
+import com.example.vamospues.data.mappers.CodigosEstado
 import com.example.vamospues.model.enums.EstadoParticipacion
 import com.example.vamospues.util.Resultado
 import java.time.Clock

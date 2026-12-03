@@ -13,6 +13,7 @@ import com.example.vamospues.model.estado.EnProceso
 import com.example.vamospues.model.estado.Finalizado
 import com.example.vamospues.model.estado.Lleno
 import com.example.vamospues.model.estado.PendienteModeracion
+import com.example.vamospues.data.mappers.*
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals

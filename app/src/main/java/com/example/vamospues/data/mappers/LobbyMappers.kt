@@ -1,5 +1,10 @@
-package com.example.vamospues.data.local.lobby
+package com.example.vamospues.data.mappers
 
+import com.example.vamospues.data.local.lobby.CategoriaEntity
+import com.example.vamospues.data.local.lobby.LobbyConRelaciones
+import com.example.vamospues.data.local.lobby.LobbyEntity
+import com.example.vamospues.data.local.lobby.ParticipacionEntity
+import com.example.vamospues.data.local.lobby.UsuarioEntity
 import com.example.vamospues.model.Categoria
 import com.example.vamospues.model.Lobby
 import com.example.vamospues.model.Participacion
@@ -21,7 +26,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-internal object CodigosEstado {
+object CodigosEstado {
     const val ZONA_BOLIVIA = "America/La_Paz"
 
     const val LOBBY_PENDIENTE_MODERACION = "PENDIENTE_MODERACION"
@@ -183,9 +188,6 @@ internal fun validarCoordenadas(latitud: Double, longitud: Double) {
 
 /**
  * Fábrica controlada de rehidratación desde Room hacia los modelos de dominio.
- *
- * Restaura estado, organizador, categoría y participaciones con instancias canónicas por
- * instantánea sin invocar `crearLobby`, `agregarParticipante`, `confirmar` ni `cambiarEstado`.
  */
 internal object LobbyRehidratacionFactory {
     fun rehidratarSnapshot(

@@ -8,7 +8,7 @@ import com.example.vamospues.data.LobbyRepository
 import com.example.vamospues.data.VamosPuesDependencias
 import com.example.vamospues.data.lobbies.LobbiesRepository
 import com.example.vamospues.data.lobbies.SolicitudCrearLobby
-import com.example.vamospues.data.local.lobby.CodigosEstado
+import com.example.vamospues.data.mappers.CodigosEstado
 import com.example.vamospues.model.Categoria
 import com.example.vamospues.model.Ubicacion
 import com.example.vamospues.model.enums.NivelHabilidad
