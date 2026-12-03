@@ -32,7 +32,8 @@ fun UbicacionBlock(
     direccion: String,
     referencia: String,
     onComoLlegarClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    mapa: (@Composable () -> Unit)? = null,
 ) {
     val colores = MaterialTheme.colorScheme
 
@@ -60,6 +61,7 @@ fun UbicacionBlock(
             if (referencia.isNotBlank()) {
                 Text(text = referencia, style = MaterialTheme.typography.bodyMedium)
             }
+            mapa?.invoke()
             OutlinedButton(
                 onClick = onComoLlegarClick,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),

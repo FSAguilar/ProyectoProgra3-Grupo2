@@ -102,10 +102,12 @@ class LocationRepository(
         }
     }
 
+    internal fun esErrorLocal(error: Resultado.Error): Boolean = error.mensaje == ERROR_CACHE
+
     private fun Throwable.aErrorDeCache(): Resultado.Error = when (this) {
         is CancellationException -> throw this
         is AndroidSQLiteException, is SQLiteException, is IllegalStateException ->
-            Resultado.Error("No se pudo acceder a la caché de ubicaciones.")
+            Resultado.Error(ERROR_CACHE)
         else -> throw this
     }
 
@@ -127,6 +129,7 @@ class LocationRepository(
     )
 
     companion object {
+        private const val ERROR_CACHE = "No se pudo acceder a la caché de ubicaciones."
         const val GEOAPIFY_ATTRIBUTION_URL = "https://www.geoapify.com/"
         const val OPENSTREETMAP_ATTRIBUTION_URL = "https://www.openstreetmap.org/copyright"
     }
