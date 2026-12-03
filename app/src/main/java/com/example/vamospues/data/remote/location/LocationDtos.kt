@@ -16,4 +16,12 @@ data class LocationDto(
     @SerializedName("country") val country: String?,
     @SerializedName("lat") val lat: JsonElement?,
     @SerializedName("lon") val lon: JsonElement?,
+    @SerializedName("datasource") val datasource: LocationAttributionDto? = null,
+)
+
+data class LocationAttributionDto(
+    @SerializedName("sourcename") val sourceName: String?,
+    @SerializedName("attribution") val attribution: String?,
+    @SerializedName("license") val license: String?,
+    @SerializedName("url") val url: String?,
 )

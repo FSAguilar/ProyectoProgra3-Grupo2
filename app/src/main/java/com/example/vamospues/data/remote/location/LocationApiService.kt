@@ -5,7 +5,10 @@ import retrofit2.http.GET
 import retrofit2.http.Query
 import retrofit2.http.Streaming
 
-private const val PARAMETROS_BUSQUEDA = "filter=countrycode:bo&format=json&limit=5"
+internal const val PAIS_GEOAPIFY = "bo"
+internal const val LIMITE_GEOAPIFY = 5
+private const val PARAMETROS_BUSQUEDA =
+    "filter=countrycode:$PAIS_GEOAPIFY&format=json&limit=$LIMITE_GEOAPIFY"
 
 interface LocationApiService {
     @GET("v1/geocode/search?$PARAMETROS_BUSQUEDA")
