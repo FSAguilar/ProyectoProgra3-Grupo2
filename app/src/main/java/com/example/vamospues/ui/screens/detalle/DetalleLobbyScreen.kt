@@ -1,12 +1,16 @@
 package com.example.vamospues.ui.screens.detalle
 
 import android.content.res.Configuration
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,9 +25,12 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material.icons.outlined.SportsSoccer
+import androidx.compose.material.icons.outlined.SportsVolleyball
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -33,7 +40,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -45,6 +51,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -52,11 +61,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.vamospues.ui.components.DemoEstadoSelector
-import com.example.vamospues.ui.components.EstadoChip
+import com.example.vamospues.ui.components.AuroraBackground
+import com.example.vamospues.ui.components.CupoIndicator
 import com.example.vamospues.ui.components.ParticipanteItem
 import com.example.vamospues.ui.components.UbicacionBlock
+import com.example.vamospues.ui.theme.FullShape
 import com.example.vamospues.ui.theme.MyApplicationTheme
+import com.example.vamospues.ui.theme.honeyMistColors
 
 private const val TituloPantalla = "Detalle del lobby"
 
@@ -129,11 +140,14 @@ fun DetalleLobbyScreen(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     selectorDemo: (@Composable () -> Unit)? = null,
 ) {
+    val colores = MaterialTheme.colorScheme
     Scaffold(
         modifier = modifier,
+        containerColor = Color.Transparent,
+        contentColor = colores.onSurface,
         topBar = {
             TopAppBar(
-                title = { Text(TituloPantalla) },
+                title = { Text(TituloPantalla, style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
                     IconButton(onClick = onVolver) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
@@ -148,10 +162,12 @@ fun DetalleLobbyScreen(
                             DropdownMenu(
                                 expanded = menuAbierto,
                                 onDismissRequest = { onMenuAbiertoChange(false) },
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                containerColor = colores.surfaceContainer,
+                                shape = MaterialTheme.shapes.medium,
+                                modifier = Modifier.width(160.dp),
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Reportar", color = MaterialTheme.colorScheme.error) },
+                                    text = { Text("Reportar", style = MaterialTheme.typography.bodyMedium) },
                                     onClick = {
                                         onMenuAbiertoChange(false)
                                         onReportar()
@@ -162,8 +178,8 @@ fun DetalleLobbyScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    containerColor = Color.Transparent,
+                    titleContentColor = colores.onSurface,
                 ),
             )
         },
@@ -174,7 +190,7 @@ fun DetalleLobbyScreen(
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             selectorDemo?.invoke()
             when (state) {
                 DetalleUiState.Cargando -> DetalleCargando()
@@ -191,28 +207,13 @@ private fun DetalleContenido(lobby: DetalleLobbyUi, accion: AccionDetalle, onCom
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Column {
-                Text(
-                    text = lobby.titulo,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = lobby.resumen,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
+        item { EncabezadoLobby(lobby) }
         item {
             Row(
                 modifier = Modifier
-                    .padding(top = 8.dp)
+                    .fillMaxWidth()
                     .semantics(mergeDescendants = true) {
                         stateDescription = buildString {
                             append("Estado: ${presentacion.chip}")
@@ -220,16 +221,13 @@ private fun DetalleContenido(lobby: DetalleLobbyUi, accion: AccionDetalle, onCom
                         }
                     },
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = if (accion == AccionDetalle.CHECK_IN) {
+                    Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                } else {
+                    Arrangement.spacedBy(8.dp)
+                },
             ) {
-                EstadoChip(
-                    text = presentacion.chip,
-                    contentColor = if (presentacion.alerta) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
-                )
+                InsigniaDetalle(presentacion.chip, accion)
                 if (lobby.esPrivado) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -248,6 +246,9 @@ private fun DetalleContenido(lobby: DetalleLobbyUi, accion: AccionDetalle, onCom
             }
         }
         item { OrganizadorFila(lobby.organizador, lobby.karmaOrganizador) }
+        if (accion == AccionDetalle.CHECK_IN) {
+            item { AvisoCheckIn() }
+        }
         item {
             UbicacionBlock(
                 nombreLugar = lobby.nombreLugar,
@@ -262,12 +263,22 @@ private fun DetalleContenido(lobby: DetalleLobbyUi, accion: AccionDetalle, onCom
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
-                    .padding(top = 16.dp)
                     .semantics {
                         heading()
                         contentDescription =
                             "Participantes: ${lobby.confirmados} de ${lobby.cupoMaximo} cupos ocupados"
                     },
+            )
+        }
+        item {
+            val disponibilidad = when (lobby.cuposDisponibles) {
+                0 -> "Completo"
+                1 -> "Queda 1 lugar"
+                else -> "Quedan ${lobby.cuposDisponibles} lugares"
+            }
+            CupoIndicator(
+                text = "$disponibilidad · ${lobby.confirmados}/${lobby.cupoMaximo}",
+                progress = lobby.confirmados.toFloat() / lobby.cupoMaximo.coerceAtLeast(1),
             )
         }
         items(participantesVisibles(lobby, accion)) { participante ->
@@ -312,7 +323,7 @@ private fun OrganizadorFila(nombre: String, karma: Int) {
             Text(
                 text = "Organizador/a · Karma $karma",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.tertiary,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
     }
@@ -321,12 +332,13 @@ private fun OrganizadorFila(nombre: String, karma: Int) {
 @Composable
 private fun BotonAccion(lobby: DetalleLobbyUi, accion: AccionDetalle, onAccion: (AccionDetalle) -> Unit) {
     val presentacion = presentacion(lobby, accion)
-    Surface(color = MaterialTheme.colorScheme.surface) {
+    Surface(color = Color.Transparent) {
         Button(
             onClick = { onAccion(accion) },
             enabled = presentacion.habilitado,
+            shape = FullShape,
             colors = ButtonDefaults.buttonColors(
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             ),
             modifier = Modifier
@@ -337,43 +349,121 @@ private fun BotonAccion(lobby: DetalleLobbyUi, accion: AccionDetalle, onAccion: 
                     if (!presentacion.habilitado) stateDescription = "No disponible"
                 },
         ) {
-            if (accion == AccionDetalle.CHECK_IN) {
-                Icon(Icons.Rounded.QrCodeScanner, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-            }
             Text(presentacion.boton, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
 
 @Composable
-private fun DetalleCargando() {
+private fun EncabezadoLobby(lobby: DetalleLobbyUi) {
+    val colores = MaterialTheme.colorScheme
+    val categoria = lobby.resumen.split(" · ").getOrNull(1)
+    val icono = when (categoria) {
+        "Fútbol" -> Icons.Outlined.SportsSoccer
+        "Vóley" -> Icons.Outlined.SportsVolleyball
+        "Cine" -> Icons.Outlined.Movie
+        "Juegos", "Juegos de mesa" -> Icons.Outlined.SportsEsports
+        else -> null
+    }
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-            .semantics(mergeDescendants = true) { contentDescription = "Cargando el lobby" },
-        verticalArrangement = Arrangement.spacedBy(32.dp),
+        modifier = Modifier.fillMaxWidth()
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(Brush.horizontalGradient(listOf(colores.tertiaryContainer, MaterialTheme.honeyMistColors.accentBlue)))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(32.dp)) {
-            LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-            )
-            Text(
-                text = "Cargando el lobby…",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+        if (icono != null) {
+            Icon(
+                icono,
+                contentDescription = null,
+                modifier = Modifier.size(48.dp),
+                tint = colores.onTertiaryContainer,
             )
         }
+        Text(
+            lobby.titulo,
+            style = MaterialTheme.typography.headlineSmall,
+            color = colores.onTertiaryContainer,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            lobby.resumen,
+            style = MaterialTheme.typography.bodySmall,
+            color = colores.onTertiaryContainer,
+        )
+    }
+}
+
+@Composable
+private fun InsigniaDetalle(texto: String, accion: AccionDetalle) {
+    val colores = MaterialTheme.colorScheme
+    val (fondo, contenido) = when {
+        accion == AccionDetalle.BLOQUEADO -> colores.errorContainer to colores.onErrorContainer
+        accion == AccionDetalle.EN_REVISION -> colores.secondaryContainer to colores.onSecondaryContainer
+        texto == "Cupo lleno" || accion == AccionDetalle.FINALIZADO ->
+            colores.surfaceContainer to colores.onSurfaceVariant
+        else -> colores.tertiaryContainer to colores.onTertiaryContainer
+    }
+    Surface(shape = FullShape, color = fondo, contentColor = contenido) {
+        Text(
+            texto,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelSmall,
+        )
+    }
+}
+
+@Composable
+private fun AvisoCheckIn() {
+    val colores = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .clip(MaterialTheme.shapes.extraLarge)
+            .background(Brush.horizontalGradient(listOf(colores.secondaryContainer, colores.tertiaryContainer)))
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            Icons.Rounded.QrCodeScanner,
+            contentDescription = null,
+            modifier = Modifier.size(64.dp),
+            tint = colores.onTertiaryContainer,
+        )
+        Text(
+            "Confirma tu llegada",
+            style = MaterialTheme.typography.headlineSmall,
+            color = colores.onTertiaryContainer,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            "Cada encuentro cuenta.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colores.onTertiaryContainer,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+private fun DetalleCargando() {
+    val colores = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        LinearProgressIndicator(
+            modifier = Modifier.fillMaxWidth().height(4.dp).clip(FullShape),
+            trackColor = colores.surfaceContainer,
+        )
+        Text("Cargando el lobby…", style = MaterialTheme.typography.bodyMedium)
         repeat(3) {
             Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(112.dp),
+                shape = MaterialTheme.shapes.large,
+                color = colores.surfaceContainer,
+                modifier = Modifier.fillMaxWidth().height(112.dp),
             ) {}
         }
     }
@@ -381,53 +471,47 @@ private fun DetalleCargando() {
 
 @Composable
 private fun DetalleError(noEncontrado: Boolean, onReintentar: () -> Unit, onVolver: () -> Unit) {
+    val colores = MaterialTheme.colorScheme
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Spacer(Modifier.weight(1f))
-        Icon(
-            imageVector = Icons.Outlined.ErrorOutline,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(48.dp),
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = "No pudimos abrir el lobby",
-            style = MaterialTheme.typography.headlineSmall,
-            color = MaterialTheme.colorScheme.primary,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = if (noEncontrado) {
-                "Este lobby no existe o ya no está disponible."
-            } else {
-                "Revisa tu conexión e inténtalo nuevamente."
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.weight(1f))
-        OutlinedButton(
-            onClick = if (noEncontrado) onVolver else onReintentar,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
-        ) {
-            Icon(
-                imageVector = if (noEncontrado) Icons.AutoMirrored.Rounded.ArrowBack else Icons.Rounded.Refresh,
-                contentDescription = null,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(if (noEncontrado) "Volver" else "Reintentar")
-            Spacer(Modifier.weight(1f))
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = colores.surface) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Icon(
+                    Icons.Outlined.ErrorOutline,
+                    contentDescription = null,
+                    tint = colores.error,
+                    modifier = Modifier.size(48.dp),
+                )
+                Text(
+                    "No pudimos abrir el lobby",
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    style = MaterialTheme.typography.headlineSmall,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    if (noEncontrado) "Este lobby no existe o ya no está disponible."
+                    else "Revisa tu conexión e inténtalo nuevamente.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colores.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
-        Spacer(Modifier.weight(1f))
+        Button(
+            onClick = if (noEncontrado) onVolver else onReintentar,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = FullShape,
+        ) {
+            Text(if (noEncontrado) "Volver" else "Reintentar")
+        }
     }
 }
 
@@ -442,8 +526,8 @@ private val lobbyMuestra = DetalleLobbyUi(
     organizador = "Lucía Ramos",
     karmaOrganizador = 128,
     nombreLugar = "Cancha Los Pinos",
-    direccion = "Av. Los Pinos",
-    referencia = "Entrada principal",
+    direccion = "Av. Los Pinos 240, Lima",
+    referencia = "Puerta 2, junto al kiosco",
     confirmados = 8,
     cupoMaximo = 10,
     participantes = listOf("Lucía Ramos", "Diego Soto", "Ana Ríos", "Mateo Cruz", "Sofía Vargas")
@@ -456,84 +540,87 @@ private val lobbyLleno = lobbyMuestra.copy(confirmados = 10)
 @Composable
 private fun PreviewDetalle(state: DetalleUiState, menuAbierto: Boolean = false) {
     MyApplicationTheme {
-        DetalleLobbyScreen(
-            state = state,
-            menuAbierto = menuAbierto,
-            onMenuAbiertoChange = {},
-            onVolver = {},
-            onReportar = {},
-            onComoLlegar = {},
-            onAccion = {},
-            onReintentar = {},
-            selectorDemo = {
-                DemoEstadoSelector(
-                    estados = AccionDetalle.entries.map { it.etiqueta },
-                    estadoActual = (state as? DetalleUiState.Contenido)?.accion?.etiqueta.orEmpty(),
-                    onEstadoSelected = {},
-                )
-            },
-        )
+        AuroraBackground(Modifier.fillMaxSize()) {
+            DetalleLobbyScreen(
+                state = state,
+                menuAbierto = menuAbierto,
+                onMenuAbiertoChange = {},
+                onVolver = {},
+                onReportar = {},
+                onComoLlegar = {},
+                onAccion = {},
+                onReintentar = {},
+            )
+        }
     }
 }
 
-@Preview(name = "Unirme", showBackground = true, heightDp = 800)
-@Preview(name = "Unirme · Oscuro", showBackground = true, heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Unirme · Claro", widthDp = 360, heightDp = 760)
+@Preview(name = "Unirme · Oscuro", widthDp = 360, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun DetalleUnirmePreview() =
-    PreviewDetalle(DetalleUiState.Contenido(lobbyMuestra, AccionDetalle.UNIRME))
+private fun DetalleUnirmePreview() = PreviewDetalle(DetalleUiState.Contenido(lobbyMuestra, AccionDetalle.UNIRME))
 
-@Preview(name = "Solicitar", showBackground = true, heightDp = 800)
+@Preview(name = "Solicitar · Claro", widthDp = 360, heightDp = 760)
+@Preview(name = "Solicitar · Oscuro", widthDp = 360, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun DetalleSolicitarPreview() = PreviewDetalle(
-    DetalleUiState.Contenido(lobbyMuestra.copy(esPrivado = true, requiereAprobacion = true), AccionDetalle.SOLICITAR),
-)
+private fun DetalleSolicitarPreview() = PreviewDetalle(DetalleUiState.Contenido(lobbyMuestra.copy(esPrivado = true, requiereAprobacion = true), AccionDetalle.SOLICITAR))
 
-@Preview(name = "Pendiente", showBackground = true, heightDp = 800)
+@Preview(name = "Pendiente · Claro", widthDp = 360, heightDp = 760)
+@Preview(name = "Pendiente · Oscuro", widthDp = 360, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun DetallePendientePreview() =
-    PreviewDetalle(DetalleUiState.Contenido(lobbyMuestra, AccionDetalle.PENDIENTE))
+private fun DetallePendientePreview() = PreviewDetalle(DetalleUiState.Contenido(lobbyMuestra, AccionDetalle.PENDIENTE))
 
-@Preview(name = "Cupo lleno", showBackground = true, heightDp = 800)
+@Preview(name = "Cupo lleno · Claro", widthDp = 360, heightDp = 760)
+@Preview(name = "Cupo lleno · Oscuro", widthDp = 360, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun DetalleCupoLlenoPreview() =
-    PreviewDetalle(DetalleUiState.Contenido(lobbyLleno, AccionDetalle.CUPO_LLENO))
+private fun DetalleCupoLlenoPreview() = PreviewDetalle(DetalleUiState.Contenido(lobbyLleno, AccionDetalle.CUPO_LLENO))
 
-@Preview(name = "Check-in", showBackground = true, heightDp = 800)
+@Preview(name = "Check-in · Claro", widthDp = 360, heightDp = 760)
+@Preview(name = "Check-in · Oscuro", widthDp = 360, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun DetalleCheckInPreview() =
-    PreviewDetalle(DetalleUiState.Contenido(lobbyLleno, AccionDetalle.CHECK_IN))
+private fun DetalleCheckInPreview() = PreviewDetalle(DetalleUiState.Contenido(lobbyLleno, AccionDetalle.CHECK_IN))
 
-@Preview(name = "En proceso", showBackground = true, heightDp = 800)
+@Preview(name = "En proceso · Claro", widthDp = 360, heightDp = 760)
+@Preview(name = "En proceso · Oscuro", widthDp = 360, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun DetalleEnProcesoPreview() =
-    PreviewDetalle(DetalleUiState.Contenido(lobbyLleno, AccionDetalle.EN_PROCESO))
+private fun DetalleEnProcesoPreview() = PreviewDetalle(DetalleUiState.Contenido(lobbyLleno, AccionDetalle.EN_PROCESO))
 
-@Preview(name = "Finalizado", showBackground = true, heightDp = 800)
+@Preview(name = "Finalizado · Claro", widthDp = 360, heightDp = 760)
+@Preview(name = "Finalizado · Oscuro", widthDp = 360, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun DetalleFinalizadoPreview() =
-    PreviewDetalle(DetalleUiState.Contenido(lobbyLleno, AccionDetalle.FINALIZADO))
+private fun DetalleFinalizadoPreview() = PreviewDetalle(DetalleUiState.Contenido(lobbyLleno, AccionDetalle.FINALIZADO))
 
-@Preview(name = "Bloqueado", showBackground = true, heightDp = 800)
-@Preview(name = "Bloqueado · Oscuro", showBackground = true, heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Bloqueado · Claro", widthDp = 360, heightDp = 760)
+@Preview(name = "Bloqueado · Oscuro", widthDp = 360, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun DetalleBloqueadoPreview() =
-    PreviewDetalle(DetalleUiState.Contenido(lobbyLleno, AccionDetalle.BLOQUEADO))
+private fun DetalleBloqueadoPreview() = PreviewDetalle(DetalleUiState.Contenido(lobbyLleno, AccionDetalle.BLOQUEADO))
 
-@Preview(name = "Menú Reportar", showBackground = true, heightDp = 800)
+@Preview(name = "Menú Reportar · Claro", widthDp = 360, heightDp = 760)
+@Preview(name = "Menú Reportar · Oscuro", widthDp = 360, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun DetalleMenuPreview() =
-    PreviewDetalle(DetalleUiState.Contenido(lobbyMuestra, AccionDetalle.UNIRME), menuAbierto = true)
+private fun DetalleMenuPreview() = PreviewDetalle(DetalleUiState.Contenido(lobbyMuestra, AccionDetalle.UNIRME), menuAbierto = true)
 
-@Preview(name = "Cargando", showBackground = true, heightDp = 800)
+@Preview(name = "Cargando · Claro", widthDp = 360, heightDp = 760)
+@Preview(name = "Cargando · Oscuro", widthDp = 360, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun DetalleCargandoPreview() = PreviewDetalle(DetalleUiState.Cargando)
 
-@Preview(name = "Error", showBackground = true, heightDp = 800)
-@Preview(name = "Error · Oscuro", showBackground = true, heightDp = 800, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Error · Claro", widthDp = 360, heightDp = 760)
+@Preview(name = "Error · Oscuro", widthDp = 360, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun DetalleErrorPreview() = PreviewDetalle(DetalleUiState.Error())
 
-@Preview(name = "No encontrado", showBackground = true, heightDp = 800)
+@Preview(name = "No encontrado · Claro", widthDp = 360, heightDp = 760)
+@Preview(name = "No encontrado · Oscuro", widthDp = 360, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun DetalleNoEncontradoPreview() = PreviewDetalle(DetalleUiState.Error(noEncontrado = true))
 
+@Preview(name = "En revisión · Claro", widthDp = 360, heightDp = 760)
+@Preview(name = "En revisión · Oscuro", widthDp = 360, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun DetalleEnRevisionPreview() = PreviewDetalle(DetalleUiState.Contenido(lobbyMuestra, AccionDetalle.EN_REVISION))
+
+@Preview(name = "Participando · acción actual · Claro", widthDp = 360, heightDp = 760)
+@Preview(name = "Participando · acción actual · Oscuro", widthDp = 360, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun DetalleParticipandoPreview() = PreviewDetalle(DetalleUiState.Contenido(lobbyMuestra.copy(confirmados = 9), AccionDetalle.CHECK_IN))
