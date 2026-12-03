@@ -22,7 +22,7 @@ import kotlinx.coroutines.withContext
  * y ejecuta la lectura/escritura de archivos y decodificación fuera del hilo principal.
  */
 class QrRepository(
-    private val remoteDataSource: QrRemoteDataSource = QrRemoteDataSource(),
+    private val remoteDataSource: QrRemoteDataSource = QrRemoteDataSource.crear(),
     private val cacheDir: File? = null,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,

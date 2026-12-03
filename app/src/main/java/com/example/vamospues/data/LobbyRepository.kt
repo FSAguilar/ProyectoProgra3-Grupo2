@@ -11,7 +11,6 @@ import com.example.vamospues.data.local.VamosPuesDatabase
 import com.example.vamospues.data.local.lobby.CodigosEstado
 import com.example.vamospues.data.local.lobby.LobbyConRelaciones
 import com.example.vamospues.data.local.lobby.LobbyEntity
-import com.example.vamospues.data.local.lobby.LobbyRehidratacionFactory
 import com.example.vamospues.data.local.lobby.ParticipacionEntity
 import com.example.vamospues.data.local.lobby.aCodigo
 import com.example.vamospues.data.local.lobby.aDominio
@@ -87,7 +86,7 @@ class LobbyRepository(
             identidadLocal.observarUsuarioActual(),
         ) { relaciones, actor ->
             val filtrados = relaciones.filter { esLobbyVisiblePara(it, actor) }
-            Resultado.Exito(LobbyRehidratacionFactory.rehidratarSnapshot(filtrados, actor?.id)) as Resultado<List<Lobby>>
+            Resultado.Exito(filtrados.aDominio(actor?.id)) as Resultado<List<Lobby>>
         }.catch { throwable ->
             if (throwable is CancellationException) throw throwable
             emit(Resultado.Error("No se pudieron cargar los lobbies."))
@@ -101,7 +100,7 @@ class LobbyRepository(
             ),
             identidadLocal.observarUsuarioActual(),
         ) { relaciones, actor ->
-            Resultado.Exito(LobbyRehidratacionFactory.rehidratarSnapshot(relaciones, actor?.id)) as Resultado<List<Lobby>>
+            Resultado.Exito(relaciones.aDominio(actor?.id)) as Resultado<List<Lobby>>
         }.catch { throwable ->
             if (throwable is CancellationException) throw throwable
             emit(Resultado.Error("No se pudieron cargar los lobbies públicos activos."))
@@ -117,9 +116,7 @@ class LobbyRepository(
                     lobbyDao.observarPorParticipante(actor.id),
                 ) { creados, participados ->
                     val combinados = (creados + participados).distinctBy { it.lobby.id }
-                    Resultado.Exito(
-                        LobbyRehidratacionFactory.rehidratarSnapshot(combinados, actor.id),
-                    ) as Resultado<List<Lobby>>
+                    Resultado.Exito(combinados.aDominio(actor.id)) as Resultado<List<Lobby>>
                 }
             }
         }.catch { throwable ->
@@ -133,7 +130,7 @@ class LobbyRepository(
             identidadLocal.observarUsuarioActual(),
         ) { relaciones, actor ->
             val filtrados = relaciones.filter { esLobbyVisiblePara(it, actor) }
-            Resultado.Exito(LobbyRehidratacionFactory.rehidratarSnapshot(filtrados, actor?.id)) as Resultado<List<Lobby>>
+            Resultado.Exito(filtrados.aDominio(actor?.id)) as Resultado<List<Lobby>>
         }.catch { throwable ->
             if (throwable is CancellationException) throw throwable
             emit(Resultado.Error("No se pudieron cargar los lobbies creados."))
@@ -145,7 +142,7 @@ class LobbyRepository(
             identidadLocal.observarUsuarioActual(),
         ) { relaciones, actor ->
             val filtrados = relaciones.filter { esLobbyVisiblePara(it, actor) }
-            Resultado.Exito(LobbyRehidratacionFactory.rehidratarSnapshot(filtrados, actor?.id)) as Resultado<List<Lobby>>
+            Resultado.Exito(filtrados.aDominio(actor?.id)) as Resultado<List<Lobby>>
         }.catch { throwable ->
             if (throwable is CancellationException) throw throwable
             emit(Resultado.Error("No se pudieron cargar las participaciones."))
@@ -157,7 +154,7 @@ class LobbyRepository(
             identidadLocal.observarUsuarioActual(),
         ) { relacion, actor ->
             val lobby = if (relacion != null && esLobbyVisiblePara(relacion, actor)) {
-                LobbyRehidratacionFactory.rehidratarLobby(relacion, actor?.id)
+                relacion.aDominio(actor?.id)
             } else {
                 null
             }
@@ -172,7 +169,7 @@ class LobbyRepository(
             val actor = identidadLocal.obtenerUsuarioActual()
             val relacion = lobbyDao.obtenerPorIdConRelaciones(lobbyId)
             val lobby = if (relacion != null && esLobbyVisiblePara(relacion, actor)) {
-                LobbyRehidratacionFactory.rehidratarLobby(relacion, actor?.id)
+                relacion.aDominio(actor?.id)
             } else {
                 null
             }

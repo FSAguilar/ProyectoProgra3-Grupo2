@@ -1,5 +1,6 @@
 package com.example.vamospues.data.remote.qr
 
+import com.example.vamospues.data.remote.RetrofitClient
 import com.example.vamospues.util.Resultado
 import java.io.IOException
 import java.util.Locale
@@ -52,7 +53,7 @@ private val PALABRAS_SENSIBLES = listOf(
  * Fuente remota para descargar códigos QR PNG de demostración desde QR Server.
  */
 class QrRemoteDataSource(
-    private val api: QrApiService = QrApiService.crear(),
+    private val api: QrApiService = apiServicio,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     suspend fun descargarQrPng(
@@ -127,6 +128,20 @@ class QrRemoteDataSource(
             exception.response()?.errorBody()?.close()
         } catch (_: Exception) {
         }
+    }
+
+    companion object {
+        private val apiServicio: QrApiService by lazy {
+            RetrofitClient.crear(QrApiService.BASE_URL).create(QrApiService::class.java)
+        }
+
+        fun crear(
+            api: QrApiService = apiServicio,
+            ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+        ): QrRemoteDataSource = QrRemoteDataSource(
+            api = api,
+            ioDispatcher = ioDispatcher,
+        )
     }
 }
 

@@ -26,7 +26,7 @@ interface QrApiService {
         const val TAMANO_DEFECTO = "250x250"
         const val FORMATO_PNG = "png"
 
-        fun crear(baseUrl: String = BASE_URL): QrApiService =
+        fun crear(baseUrl: String): QrApiService =
             RetrofitClient.crear(baseUrl).create(QrApiService::class.java)
     }
 }

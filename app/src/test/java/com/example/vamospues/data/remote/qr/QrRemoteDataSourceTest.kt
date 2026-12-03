@@ -28,7 +28,7 @@ class QrRemoteDataSourceTest {
         mockWebServer = MockWebServer()
         mockWebServer.start()
         val api = QrApiService.crear(mockWebServer.url("/").toString())
-        dataSource = QrRemoteDataSource(
+        dataSource = QrRemoteDataSource.crear(
             api = api,
             ioDispatcher = UnconfinedTestDispatcher(),
         )

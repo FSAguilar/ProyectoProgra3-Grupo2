@@ -313,3 +313,9 @@ internal object LobbyRehidratacionFactory {
         return lobby
     }
 }
+
+internal fun LobbyConRelaciones.aDominio(actorId: String? = null): Lobby =
+    LobbyRehidratacionFactory.rehidratarLobby(this, actorId)
+
+internal fun List<LobbyConRelaciones>.aDominio(actorId: String? = null): List<Lobby> =
+    LobbyRehidratacionFactory.rehidratarSnapshot(this, actorId)
