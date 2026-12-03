@@ -6,7 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.vamospues.data.VamosPuesDependencias
 import com.example.vamospues.data.lobbies.LobbiesRepository
-import com.example.vamospues.data.local.lobby.CodigosEstado
+import com.example.vamospues.data.mappers.CodigosEstado
 import com.example.vamospues.model.Lobby
 import com.example.vamospues.model.Ubicacion
 import com.example.vamospues.model.estado.Activo

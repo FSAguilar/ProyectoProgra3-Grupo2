@@ -1,7 +1,7 @@
 package com.example.vamospues.data
 
 import android.content.Context
-import com.example.vamospues.data.lobbies.IdentidadLocalDao
+import com.example.vamospues.data.local.lobby.IdentidadLocalDao
 import com.example.vamospues.data.local.VamosPuesDatabase
 import com.example.vamospues.data.remote.qr.QrRemoteDataSource
 import java.io.File

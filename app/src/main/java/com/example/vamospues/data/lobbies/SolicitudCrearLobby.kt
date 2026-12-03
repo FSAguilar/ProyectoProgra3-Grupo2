@@ -11,7 +11,7 @@ data class SolicitudCrearLobby(
     val titulo: String,
     val descripcion: String,
     val fechaHora: LocalDateTime,
-    val zona: ZoneId,
+    val zona: ZoneId = ZoneId.of("America/La_Paz"),
     val cupoMaximo: Int,
     val tipoAcceso: TipoAcceso,
     val visibilidad: Visibilidad,
