@@ -1,9 +1,9 @@
 package com.example.vamospues.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -12,39 +12,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.tooling.preview.Preview
+import com.example.vamospues.ui.theme.AuroraColors
 import com.example.vamospues.ui.theme.MyApplicationTheme
-
-data class AuroraColors(
-    val lavender: Color,
-    val honeyMist: Color,
-    val seafoam: Color,
-    val skyMist: Color,
-    val base: Color,
-) {
-    companion object {
-        val Light = AuroraColors(
-            lavender = Color(0xFFC7BCE9),
-            honeyMist = Color(0xFFE9D29A),
-            seafoam = Color(0xFFC4E3D8),
-            skyMist = Color(0xFFC9DDF1),
-            base = Color(0xFFFAF9F5),
-        )
-
-        val Dark = AuroraColors(
-            lavender = Color(0xFF655583),
-            honeyMist = Color(0xFF79613B),
-            seafoam = Color(0xFF345C55),
-            skyMist = Color(0xFF3C526F),
-            base = Color(0xFF1D1A29),
-        )
-    }
-}
+import com.example.vamospues.ui.theme.honeyMistColors
 
 @Composable
 fun AuroraBackground(
     modifier: Modifier = Modifier,
-    isDark: Boolean = isSystemInDarkTheme(),
-    colors: AuroraColors = if (isDark) AuroraColors.Dark else AuroraColors.Light,
+    colors: AuroraColors = MaterialTheme.honeyMistColors.aurora,
     content: @Composable () -> Unit = {},
 ) {
     Box(modifier = modifier) {
@@ -142,7 +117,6 @@ private fun AuroraBackgroundLightPreview() {
     MyApplicationTheme(darkTheme = false) {
         AuroraBackground(
             modifier = Modifier.fillMaxSize(),
-            isDark = false,
         )
     }
 }
@@ -153,7 +127,6 @@ private fun AuroraBackgroundDarkPreview() {
     MyApplicationTheme(darkTheme = true) {
         AuroraBackground(
             modifier = Modifier.fillMaxSize(),
-            isDark = true,
         )
     }
 }
