@@ -92,6 +92,30 @@ class Lobby(
 
     internal fun textoParaModeracion(): String = "$titulo\n$descripcion"
 
+    internal fun restaurarDesdePersistencia(
+        estadoRestaurado: EstadoLobby,
+        participacionesRestauradas: List<Participacion>,
+    ) {
+        check(participacionesRegistradas.isEmpty()) {
+            "No se puede rehidratar un lobby que ya tiene participaciones."
+        }
+        val idsParticipantes = mutableSetOf<String>()
+        for (participacion in participacionesRestauradas) {
+            check(idsParticipantes.add(participacion.participante.id)) {
+                "Participación duplicada para el usuario ${participacion.participante.id} en el lobby $id."
+            }
+        }
+        val confirmadas = participacionesRestauradas.count { it.estado == EstadoParticipacion.CONFIRMADA }
+        check(confirmadas <= cupoMaximo) {
+            "Las participaciones confirmadas ($confirmadas) exceden el cupo máximo ($cupoMaximo)."
+        }
+        check(estadoRestaurado !is Lleno || confirmadas == cupoMaximo) {
+            "El estado Lleno requiere que todas las plazas ($cupoMaximo) estén confirmadas."
+        }
+        estado = estadoRestaurado
+        participacionesRegistradas.addAll(participacionesRestauradas)
+    }
+
     fun registrarAnalisis(resultado: ResultadoAnalisis) {
         analisisRegistrados.add(ResultadoAnalisis(resultado))
     }
