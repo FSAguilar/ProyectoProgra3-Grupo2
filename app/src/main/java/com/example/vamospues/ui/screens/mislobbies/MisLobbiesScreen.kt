@@ -30,17 +30,25 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.vamospues.data.FakeData
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.vamospues.model.Categoria
 import com.example.vamospues.model.Lobby
 import com.example.vamospues.model.Usuario
+import com.example.vamospues.model.enums.NivelHabilidad
+import com.example.vamospues.model.enums.TipoAcceso
+import com.example.vamospues.model.enums.Visibilidad
+import com.example.vamospues.model.estado.Activo
 import com.example.vamospues.model.estado.Bloqueado
 import com.example.vamospues.model.estado.Finalizado
 import com.example.vamospues.ui.components.AuroraBackground
@@ -49,6 +57,7 @@ import com.example.vamospues.ui.components.ExpressiveHeader
 import com.example.vamospues.ui.components.LobbyCard
 import com.example.vamospues.ui.theme.FullShape
 import com.example.vamospues.ui.theme.MyApplicationTheme
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -81,6 +90,32 @@ private val formatoFechaHistorial = DateTimeFormatter.ofPattern("d MMM", Locale.
 
 @Composable
 fun MisLobbiesScreen(
+    onLobbyClick: (String) -> Unit,
+    onExplorar: () -> Unit,
+    onCrearLobby: (() -> Unit)? = null,
+    onVolver: (() -> Unit)? = null,
+    viewModel: MisLobbiesViewModel = viewModel(factory = MisLobbiesViewModel.factory(LocalContext.current)),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val tab by viewModel.tab.collectAsStateWithLifecycle()
+    val usuarioActualId by viewModel.usuarioActualId.collectAsStateWithLifecycle()
+
+    MisLobbiesScreen(
+        state = state,
+        tab = tab,
+        onTabSelected = viewModel::seleccionarTab,
+        onLobbyClick = onLobbyClick,
+        onExplorar = onExplorar,
+        onReintentar = viewModel::reintentar,
+        selectorDemo = null,
+        onCrearLobby = onCrearLobby,
+        onVolver = onVolver,
+        usuarioActualId = usuarioActualId,
+    )
+}
+
+@Composable
+fun MisLobbiesScreen(
     state: MisLobbiesUiState,
     tab: MisLobbiesTab,
     onTabSelected: (MisLobbiesTab) -> Unit,
@@ -90,6 +125,7 @@ fun MisLobbiesScreen(
     selectorDemo: (@Composable () -> Unit)? = null,
     onCrearLobby: (() -> Unit)? = null,
     onVolver: (() -> Unit)? = null,
+    usuarioActualId: String? = null,
 ) {
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val accionVolver: () -> Unit = onVolver ?: { backDispatcher?.onBackPressed() }
@@ -153,7 +189,11 @@ fun MisLobbiesScreen(
                                         )
                                     }
                                 } else {
-                                    ListaParticipaciones(state.participaciones, onLobbyClick)
+                                    ListaParticipaciones(
+                                        lobbies = state.participaciones,
+                                        usuarioActualId = usuarioActualId,
+                                        onLobbyClick = onLobbyClick,
+                                    )
                                 }
                             }
                         }
@@ -241,7 +281,11 @@ private fun ListaCreados(lobbies: List<Lobby>, onLobbyClick: (String) -> Unit) {
 }
 
 @Composable
-private fun ListaParticipaciones(lobbies: List<Lobby>, onLobbyClick: (String) -> Unit) {
+private fun ListaParticipaciones(
+    lobbies: List<Lobby>,
+    usuarioActualId: String?,
+    onLobbyClick: (String) -> Unit,
+) {
     val colores = MaterialTheme.colorScheme
     val activos = lobbies.filterNot { it.estadoActual is Finalizado || it.estadoActual is Bloqueado }
     val historial = lobbies.filter { it.estadoActual is Finalizado || it.estadoActual is Bloqueado }
@@ -275,6 +319,10 @@ private fun ListaParticipaciones(lobbies: List<Lobby>, onLobbyClick: (String) ->
             items(historial, key = { "hist-${it.id}" }) { lobby ->
                 val fecha = lobby.fechaHora.format(formatoFechaHistorial).trimEnd('.')
                 val estado = if (lobby.estadoActual is Bloqueado) "Bloqueado" else "Finalizado"
+                val asistio = lobby.participaciones.any {
+                    (usuarioActualId == null || it.participante.id == usuarioActualId) && it.checkInRealizado
+                }
+                val subtitulo = if (asistio) "$fecha · $estado · Asististe" else "$fecha · $estado"
                 Surface(
                     onClick = { onLobbyClick(lobby.id) },
                     modifier = Modifier.fillMaxWidth(),
@@ -295,7 +343,7 @@ private fun ListaParticipaciones(lobbies: List<Lobby>, onLobbyClick: (String) ->
                             color = colores.onSurface,
                         )
                         Text(
-                            text = "$fecha · $estado · Asististe",
+                            text = subtitulo,
                             style = MaterialTheme.typography.labelSmall,
                             color = colores.onSurfaceVariant,
                         )
@@ -308,12 +356,18 @@ private fun ListaParticipaciones(lobbies: List<Lobby>, onLobbyClick: (String) ->
 
 @Composable
 private fun TarjetaLobbyMisLobbies(lobby: Lobby, onLobbyClick: (String) -> Unit) {
-    val ocupados = lobby.cupoMaximo - lobby.cuposDisponibles()
+    val disponibles = lobby.cuposDisponibles()
+    val ocupados = lobby.cupoMaximo - disponibles
+    val cupoLabel = when (disponibles) {
+        0 -> "Completo"
+        1 -> "Queda 1 lugar"
+        else -> "Quedan $disponibles lugares"
+    }
     LobbyCard(
         titulo = lobby.titulo,
         subtitulo = "${lobby.categoria.nombre} · ${lobby.fechaHora.format(formatoFechaLobby)}",
         ubicacionTexto = lobby.ubicacion.nombreLugar,
-        cuposTexto = "Quedan ${lobby.cuposDisponibles()} lugares · $ocupados/${lobby.cupoMaximo}",
+        cuposTexto = "$cupoLabel · $ocupados/${lobby.cupoMaximo}",
         cuposProgress = ocupados.toFloat() / lobby.cupoMaximo.coerceAtLeast(1),
         nivelTexto = lobby.nivel.name.lowercase().replaceFirstChar { it.uppercase() },
         onClick = { onLobbyClick(lobby.id) },
@@ -447,10 +501,56 @@ private fun MisLobbiesPreview(
     }
 }
 
-private fun participacionesDemo(): MisLobbiesUiState.Contenido = MisLobbiesUiState.Contenido(
-    creados = emptyList(),
-    participaciones = listOf(FakeData.lobbies[0], FakeData.lobbies[5]),
-)
+private fun participacionesPreview(): MisLobbiesUiState.Contenido {
+    val organizador = Usuario("org-preview", "Lucía Ramos", "lucia@example.com")
+    val asistente = Usuario("usr-preview", "Nicolás Herrera", "nicolas@example.com")
+    val futbol = Categoria("futbol", "Fútbol", false)
+    val cine = Categoria("cine", "Cine", false)
+    val activo = organizador.crearLobby(
+        id = "prev-1",
+        titulo = "Fútbol al caer la tarde",
+        descripcion = "Partido abierto",
+        fechaHora = LocalDateTime.of(2026, 12, 4, 19, 0),
+        cupoMaximo = 10,
+        tipoAcceso = TipoAcceso.AUTOMATICO,
+        visibilidad = Visibilidad.PUBLICO,
+        categoria = futbol,
+        latitud = -16.50,
+        longitud = -68.13,
+        nombreLugar = "Cancha Los Pinos",
+        direccion = "Av. Los Pinos",
+        referencia = "Entrada principal",
+        nivel = NivelHabilidad.PRINCIPIANTE,
+    ).apply {
+        cambiarEstado(Activo())
+        asistente.unirseALobby(this)
+    }
+    val finalizado = organizador.crearLobby(
+        id = "prev-2",
+        titulo = "Cine de domingo",
+        descripcion = "Función comunitaria",
+        fechaHora = LocalDateTime.of(2026, 12, 10, 16, 0),
+        cupoMaximo = 8,
+        tipoAcceso = TipoAcceso.AUTOMATICO,
+        visibilidad = Visibilidad.PUBLICO,
+        categoria = cine,
+        latitud = -16.50,
+        longitud = -68.12,
+        nombreLugar = "Cine del Barrio",
+        direccion = "Calle del Teatro",
+        referencia = "Sala 1",
+        nivel = NivelHabilidad.PRINCIPIANTE,
+    ).apply {
+        cambiarEstado(Activo())
+        asistente.unirseALobby(this).marcarCheckIn()
+        estadoActual.iniciar(this)
+        estadoActual.finalizar(this)
+    }
+    return MisLobbiesUiState.Contenido(
+        creados = emptyList(),
+        participaciones = listOf(activo, finalizado),
+    )
+}
 
 @Preview(name = "Creados Vacío Claro", widthDp = 360, heightDp = 696, showBackground = true)
 @Composable
@@ -465,12 +565,12 @@ private fun CreadosVacioOscuroPreview() =
 @Preview(name = "Participaciones Claro", widthDp = 360, heightDp = 696, showBackground = true)
 @Composable
 private fun ParticipacionesClaroPreview() =
-    MisLobbiesPreview(participacionesDemo(), MisLobbiesTab.PARTICIPACIONES, darkTheme = false)
+    MisLobbiesPreview(participacionesPreview(), MisLobbiesTab.PARTICIPACIONES, darkTheme = false)
 
 @Preview(name = "Participaciones Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun ParticipacionesOscuroPreview() =
-    MisLobbiesPreview(participacionesDemo(), MisLobbiesTab.PARTICIPACIONES, darkTheme = true)
+    MisLobbiesPreview(participacionesPreview(), MisLobbiesTab.PARTICIPACIONES, darkTheme = true)
 
 @Preview(name = "Sin resultados Claro", widthDp = 360, heightDp = 696, showBackground = true)
 @Composable
@@ -505,9 +605,9 @@ private fun ErrorOscuroPreview() =
 @Preview(name = "Participando Claro", widthDp = 360, heightDp = 696, showBackground = true)
 @Composable
 private fun ParticipandoClaroPreview() =
-    MisLobbiesPreview(misLobbiesDe(FakeData.usuarioActual, FakeData.lobbies), MisLobbiesTab.PARTICIPACIONES, darkTheme = false)
+    MisLobbiesPreview(participacionesPreview(), MisLobbiesTab.PARTICIPACIONES, darkTheme = false)
 
 @Preview(name = "Participando Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun ParticipandoOscuroPreview() =
-    MisLobbiesPreview(misLobbiesDe(FakeData.usuarioActual, FakeData.lobbies), MisLobbiesTab.PARTICIPACIONES, darkTheme = true)
+    MisLobbiesPreview(participacionesPreview(), MisLobbiesTab.PARTICIPACIONES, darkTheme = true)
