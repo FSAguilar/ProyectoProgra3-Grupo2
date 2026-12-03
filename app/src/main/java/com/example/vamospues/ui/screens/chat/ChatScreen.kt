@@ -1,5 +1,8 @@
 package com.example.vamospues.ui.screens.chat
 
+import android.content.res.Configuration
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,33 +21,27 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -60,18 +58,25 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.vamospues.ui.components.AuroraBackground
+import com.example.vamospues.ui.components.EstadoVacioCard
+import com.example.vamospues.ui.components.ExpressiveHeader
+import com.example.vamospues.ui.theme.FullShape
 import com.example.vamospues.ui.theme.MyApplicationTheme
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 private val formatoHora = DateTimeFormatter.ofPattern("HH:mm")
-private val AltoEsqueleto = 112.dp
+private val AltoEsqueleto = 120.dp
+private const val OpacidadBurbujaEnviada = 0.94f
+private const val OpacidadBannerSoloLectura = 0.65f
+private const val OpacidadEsqueleto = 0.65f
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(
     state: ChatUiState,
@@ -86,17 +91,18 @@ fun ChatScreen(
     onReintentar: () -> Unit,
     snackbarHostState: SnackbarHostState? = null,
     selectorDemo: (@Composable () -> Unit)? = null,
+    onVolver: (() -> Unit)? = null,
 ) {
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val accionVolver: () -> Unit = onVolver ?: { backDispatcher?.onBackPressed() }
+
     Scaffold(
         modifier = Modifier.imePadding(),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
-                title = { Text("Chat del lobby", style = MaterialTheme.typography.titleMedium) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.primary,
-                ),
+            ExpressiveHeader(
+                titulo = "Chat del lobby",
+                onVolver = accionVolver,
             )
         },
         snackbarHost = { if (snackbarHostState != null) SnackbarHost(snackbarHostState) },
@@ -107,35 +113,49 @@ fun ChatScreen(
                     ChatUiState.Cargando -> ChatCargando()
                     ChatUiState.Error -> ChatError(onReintentar)
                     ChatUiState.Bloqueado -> {
-                        Banner(tituloLobby, "$confirmados confirmados · Se activa con $minimoConfirmados", Icons.Outlined.Lock)
-                        MensajeCentral(
-                            Icons.Outlined.Lock,
-                            "Aún no se activa",
-                            "El chat estará disponible cuando el lobby alcance $minimoConfirmados personas confirmadas.",
+                        Banner(
+                            titulo = tituloLobby,
+                            texto = "$confirmados confirmados · Se activa con $minimoConfirmados",
+                            icono = Icons.Outlined.Lock,
                         )
+                        MensajeBloqueado(minimoConfirmados)
                     }
                     ChatUiState.SinMensajes -> {
                         BannerDisponible(tituloLobby, confirmados, minimoConfirmados)
-                        MensajeCentral(
-                            Icons.AutoMirrored.Outlined.Chat,
-                            "Todo listo para conversar",
-                            "Sé la primera persona en escribir. Coordinen aquí los detalles del encuentro.",
-                            modifier = Modifier.weight(1f),
-                        )
+                        Box(
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            EstadoVacioCard(
+                                titulo = "Todo listo para conversar",
+                                mensaje = "Sé la primera persona en escribir. Coordinen aquí los detalles del encuentro.",
+                            )
+                        }
                         EntradaMensaje(false, borrador, onBorradorChange, onEnviar, onCompartirUbicacion)
                     }
                     is ChatUiState.Conversacion -> {
                         BannerDisponible(tituloLobby, confirmados, minimoConfirmados)
                         Conversacion(
-                            state.mensajes, state.encuestas, false, onVotar,
+                            mensajes = state.mensajes,
+                            encuestas = state.encuestas,
+                            soloLectura = false,
+                            onVotar = onVotar,
                             modifier = Modifier.weight(1f),
                         )
                         EntradaMensaje(false, borrador, onBorradorChange, onEnviar, onCompartirUbicacion)
                     }
                     is ChatUiState.SoloLectura -> {
-                        Banner("Solo lectura · Lobby finalizado", "Puedes consultar la conversación", Icons.Outlined.Lock)
+                        Banner(
+                            titulo = "Solo lectura · Lobby finalizado",
+                            texto = "Puedes consultar la conversación",
+                            icono = Icons.Outlined.Lock,
+                            soloLectura = true,
+                        )
                         Conversacion(
-                            state.mensajes, state.encuestas, true, onVotar,
+                            mensajes = state.mensajes,
+                            encuestas = state.encuestas,
+                            soloLectura = true,
+                            onVotar = onVotar,
                             modifier = Modifier.weight(1f),
                         )
                         EntradaMensaje(true, "", onBorradorChange, onEnviar, onCompartirUbicacion)
@@ -153,20 +173,45 @@ private fun BannerDisponible(titulo: String, confirmados: Int, minimo: Int) {
 }
 
 @Composable
-private fun Banner(titulo: String, texto: String, icono: ImageVector) {
-    Card(
+private fun Banner(
+    titulo: String,
+    texto: String,
+    icono: ImageVector,
+    soloLectura: Boolean = false,
+) {
+    val colores = MaterialTheme.colorScheme
+    val fondo = if (soloLectura) {
+        colores.primaryContainer.copy(alpha = OpacidadBannerSoloLectura)
+    } else {
+        colores.primaryContainer
+    }
+    Surface(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        shape = MaterialTheme.shapes.large,
+        color = fondo,
+        contentColor = colores.onPrimaryContainer,
     ) {
         Row(
-            Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icono, null, tint = MaterialTheme.colorScheme.primary)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(titulo, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-                Text(texto, style = MaterialTheme.typography.labelSmall)
+            Icon(
+                imageVector = icono,
+                contentDescription = null,
+                tint = colores.onPrimaryContainer,
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = titulo,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colores.onPrimaryContainer,
+                )
+                Text(
+                    text = texto,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colores.onPrimaryContainer,
+                )
             }
         }
     }
@@ -201,8 +246,8 @@ private fun Conversacion(
         if (horaInicial != null) {
             item(key = "dia") {
                 Text(
-                    "HOY · ${horaInicial.format(formatoHora)}",
-                    Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    text = "HOY · ${horaInicial.format(formatoHora)}",
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     style = MaterialTheme.typography.labelSmall,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -215,19 +260,36 @@ private fun Conversacion(
 @Composable
 private fun Burbuja(mensaje: MensajeChatUi) {
     val colores = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxWidth(), contentAlignment = if (mensaje.esPropio) Alignment.CenterEnd else Alignment.CenterStart) {
+    val fondo = if (mensaje.esPropio) {
+        colores.primaryContainer.copy(alpha = OpacidadBurbujaEnviada)
+    } else {
+        colores.surface
+    }
+    val borde = if (mensaje.esPropio) null else BorderStroke(1.dp, colores.outlineVariant.copy(alpha = 0.5f))
+    val colorAutor = if (mensaje.esPropio) colores.onPrimaryContainer else colores.primary
+    val colorTexto = if (mensaje.esPropio) colores.onPrimaryContainer else colores.onSurface
+
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = if (mensaje.esPropio) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
         Surface(
             modifier = Modifier.fillMaxWidth(if (mensaje.esPropio) 0.83f else 0.9f),
-            color = if (mensaje.esPropio) colores.primaryContainer else colores.secondaryContainer,
+            color = fondo,
             shape = MaterialTheme.shapes.medium,
+            border = borde,
         ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    if (mensaje.esPropio) "${mensaje.autor} · ${mensaje.hora.format(formatoHora)}" else mensaje.autor,
+                    text = if (mensaje.esPropio) "${mensaje.autor} · ${mensaje.hora.format(formatoHora)}" else mensaje.autor,
                     style = MaterialTheme.typography.labelSmall,
-                    color = colores.primary,
+                    color = colorAutor,
                 )
-                Text(mensaje.texto, style = MaterialTheme.typography.bodyMedium, color = colores.onSurfaceVariant)
+                Text(
+                    text = mensaje.texto,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colorTexto,
+                )
             }
         }
     }
@@ -237,22 +299,32 @@ private fun Burbuja(mensaje: MensajeChatUi) {
 private fun Encuesta(encuesta: EncuestaChatUi, soloLectura: Boolean, onVotar: (String, String) -> Unit) {
     val total = encuesta.opciones.sumOf { it.votos }
     val colores = MaterialTheme.colorScheme
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colores.secondaryContainer),
+        shape = MaterialTheme.shapes.large,
+        color = colores.surface,
+        border = BorderStroke(1.dp, colores.outlineVariant.copy(alpha = 0.5f)),
     ) {
-        Column(Modifier.padding(16.dp).selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(encuesta.pregunta, style = MaterialTheme.typography.titleMedium)
+        Column(
+            modifier = Modifier.padding(16.dp).selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Text(
-                if (soloLectura) "Encuesta cerrada · $total votos" else "Encuesta rápida · Elige una opción",
+                text = encuesta.pregunta,
+                style = MaterialTheme.typography.titleMedium,
+                color = colores.onSurface,
+            )
+            Text(
+                text = if (soloLectura) "Encuesta cerrada · $total votos" else "Encuesta rápida · Elige una opción",
                 style = MaterialTheme.typography.labelSmall,
+                color = colores.onSurfaceVariant,
             )
             encuesta.opciones.forEach { opcion ->
                 val seleccionada = encuesta.opcionSeleccionadaId == opcion.id
                 val avance = if (total > 0) opcion.votos.toFloat() / total else 0f
-                val color = if (seleccionada) colores.primary else colores.outline
+                val colorBarra = if (seleccionada) colores.primary else colores.outline
                 Column(
-                    Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
                         selected = seleccionada,
                         enabled = !soloLectura,
                         role = Role.RadioButton,
@@ -262,25 +334,31 @@ private fun Encuesta(encuesta: EncuestaChatUi, soloLectura: Boolean, onVotar: (S
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         if (seleccionada) {
-                            Icon(Icons.Outlined.Check, null, Modifier.size(16.dp), tint = color)
+                            Icon(
+                                imageVector = Icons.Outlined.Check,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = colores.primary,
+                            )
                         }
                         Text(
-                            opcion.texto,
+                            text = opcion.texto,
                             modifier = Modifier.weight(1f).padding(start = if (seleccionada) 4.dp else 0.dp),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = if (seleccionada) colores.primary else colores.onSurfaceVariant,
+                            color = if (seleccionada) colores.primary else colores.onSurface,
                         )
                         Text(
-                            if (opcion.votos == 1) "1 voto" else "${opcion.votos} votos",
+                            text = if (opcion.votos == 1) "1 voto" else "${opcion.votos} votos",
                             style = MaterialTheme.typography.labelSmall,
+                            color = colores.onSurfaceVariant,
                         )
                     }
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(
                         progress = { avance },
                         modifier = Modifier.fillMaxWidth().height(4.dp),
-                        color = color,
-                        trackColor = colores.secondaryContainer,
+                        color = colorBarra,
+                        trackColor = colores.outlineVariant.copy(alpha = 0.4f),
                         drawStopIndicator = {},
                     )
                 }
@@ -299,20 +377,26 @@ private fun EntradaMensaje(
 ) {
     val colores = MaterialTheme.colorScheme
     Surface(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = colores.secondaryContainer,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        shape = FullShape,
+        color = colores.surface,
+        border = BorderStroke(1.dp, colores.outlineVariant),
     ) {
         Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onCompartirUbicacion, enabled = !soloLectura) {
                 Icon(
-                    Icons.Outlined.Place,
+                    imageVector = Icons.Outlined.Place,
                     contentDescription = "Compartir ubicación",
                     tint = if (soloLectura) colores.outline else colores.primary,
                 )
             }
             if (soloLectura) {
-                Text("Solo lectura", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = "Solo lectura",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colores.onSurfaceVariant,
+                )
             } else {
                 BasicTextField(
                     value = borrador,
@@ -326,7 +410,13 @@ private fun EntradaMensaje(
                     keyboardActions = KeyboardActions(onSend = { if (borrador.isNotBlank()) onEnviar() }),
                     decorationBox = { campo ->
                         Box(contentAlignment = Alignment.CenterStart) {
-                            if (borrador.isEmpty()) Text("Mensaje", color = colores.onSurfaceVariant)
+                            if (borrador.isEmpty()) {
+                                Text(
+                                    text = "Mensaje",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colores.onSurfaceVariant,
+                                )
+                            }
                             campo()
                         }
                     },
@@ -334,9 +424,9 @@ private fun EntradaMensaje(
             }
             IconButton(onClick = onEnviar, enabled = !soloLectura && borrador.isNotBlank()) {
                 Icon(
-                    Icons.AutoMirrored.Outlined.Send,
+                    imageVector = Icons.AutoMirrored.Outlined.Send,
                     contentDescription = "Enviar mensaje",
-                    tint = if (soloLectura) colores.outline else colores.primary,
+                    tint = if (soloLectura || borrador.isBlank()) colores.outline else colores.primary,
                 )
             }
         }
@@ -344,42 +434,60 @@ private fun EntradaMensaje(
 }
 
 @Composable
-private fun MensajeCentral(
-    icono: ImageVector,
-    titulo: String,
-    mensaje: String,
-    modifier: Modifier = Modifier,
-) {
-    Box(modifier.fillMaxWidth().fillMaxSize().padding(bottom = 64.dp), contentAlignment = Alignment.Center) {
+private fun MensajeBloqueado(minimoConfirmados: Int) {
+    val colores = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier.fillMaxSize().padding(bottom = 48.dp),
+        contentAlignment = Alignment.Center,
+    ) {
         Column(
-            Modifier.padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(24.dp),
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(icono, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(titulo, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary, textAlign = TextAlign.Center)
-            Text(mensaje, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Icon(
+                imageVector = Icons.Outlined.Lock,
+                contentDescription = null,
+                modifier = Modifier.size(40.dp),
+                tint = colores.primary,
+            )
+            Text(
+                text = "Aún no se activa",
+                style = MaterialTheme.typography.headlineSmall,
+                color = colores.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = "El chat estará disponible cuando el lobby alcance $minimoConfirmados personas confirmadas.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colores.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }
 
 @Composable
 private fun ChatCargando() {
+    val colores = MaterialTheme.colorScheme
     Column(
-        Modifier.fillMaxSize().padding(top = 80.dp).semantics { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.spacedBy(32.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(top = 16.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
         Text(
-            "Cargando conversación...",
-            modifier = Modifier.padding(bottom = 16.dp),
+            text = "Cargando conversación...",
             style = MaterialTheme.typography.bodyMedium,
+            color = colores.onSurfaceVariant,
         )
         repeat(3) {
             Surface(
-                Modifier.fillMaxWidth().weight(1f, fill = false).height(AltoEsqueleto),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.fillMaxWidth().height(AltoEsqueleto),
+                shape = MaterialTheme.shapes.large,
+                color = colores.surface.copy(alpha = OpacidadEsqueleto),
+                border = BorderStroke(1.dp, colores.outlineVariant.copy(alpha = 0.4f)),
             ) {}
         }
     }
@@ -387,20 +495,58 @@ private fun ChatCargando() {
 
 @Composable
 private fun ChatError(onReintentar: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        MensajeCentral(
-            Icons.Outlined.ErrorOutline,
-            "Chat no disponible",
-            "No pudimos cargar los mensajes. Vuelve a intentarlo.",
-            modifier = Modifier.weight(3f),
-        )
-        OutlinedButton(onClick = onReintentar, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Refresh, null, Modifier.align(Alignment.CenterStart))
-                Text("Reintentar")
+    val colores = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = colores.surface,
+            border = BorderStroke(1.dp, colores.outlineVariant.copy(alpha = 0.5f)),
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Surface(
+                    shape = CircleShape,
+                    color = colores.errorContainer.copy(alpha = 0.5f),
+                    modifier = Modifier.size(56.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.ErrorOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(32.dp),
+                            tint = colores.error,
+                        )
+                    }
+                }
+                Text(
+                    text = "Chat no disponible",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = colores.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = "No pudimos cargar los mensajes. Vuelve a intentarlo.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colores.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(4.dp))
+                Button(
+                    onClick = onReintentar,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = FullShape,
+                ) {
+                    Text(text = "Reintentar", style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
-        Spacer(Modifier.weight(1f))
     }
 }
 
@@ -421,43 +567,88 @@ internal val encuestaChatDemo = EncuestaChatUi(
 )
 
 @Composable
-private fun ChatPreview(state: ChatUiState) {
-    MyApplicationTheme {
-        ChatScreen(
-            state = state,
-            tituloLobby = "Fútbol al caer la tarde",
-            confirmados = if (state == ChatUiState.Bloqueado) 4 else 8,
-            minimoConfirmados = 6,
-            borrador = "",
-            onBorradorChange = {},
-            onEnviar = {},
-            onVotar = { _, _ -> },
-            onCompartirUbicacion = {},
-            onReintentar = {},
-        )
+private fun ChatPreview(
+    state: ChatUiState,
+    darkTheme: Boolean = false,
+    confirmados: Int = if (state == ChatUiState.Bloqueado) 4 else 8,
+) {
+    MyApplicationTheme(darkTheme = darkTheme) {
+        AuroraBackground(modifier = Modifier.fillMaxSize()) {
+            ChatScreen(
+                state = state,
+                tituloLobby = "Fútbol al caer la tarde",
+                confirmados = confirmados,
+                minimoConfirmados = 6,
+                borrador = "",
+                onBorradorChange = {},
+                onEnviar = {},
+                onVotar = { _, _ -> },
+                onCompartirUbicacion = {},
+                onReintentar = {},
+                onVolver = {},
+            )
+        }
     }
 }
 
-@Preview(widthDp = 360, heightDp = 696, showBackground = true)
+@Preview(name = "Conversación Claro", widthDp = 360, heightDp = 696, showBackground = true)
 @Composable
-private fun ConversacionPreview() = ChatPreview(ChatUiState.Conversacion(mensajesChatDemo, listOf(encuestaChatDemo)))
+private fun ConversacionClaroPreview() =
+    ChatPreview(ChatUiState.Conversacion(mensajesChatDemo, listOf(encuestaChatDemo)), darkTheme = false)
 
-@Preview(widthDp = 360, heightDp = 696, showBackground = true)
+@Preview(name = "Conversación Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun SinMensajesPreview() = ChatPreview(ChatUiState.SinMensajes)
+private fun ConversacionOscuroPreview() =
+    ChatPreview(ChatUiState.Conversacion(mensajesChatDemo, listOf(encuestaChatDemo)), darkTheme = true)
 
-@Preview(widthDp = 360, heightDp = 696, showBackground = true)
+@Preview(name = "Sin mensajes Claro", widthDp = 360, heightDp = 696, showBackground = true)
 @Composable
-private fun BloqueadoPreview() = ChatPreview(ChatUiState.Bloqueado)
+private fun SinMensajesClaroPreview() = ChatPreview(ChatUiState.SinMensajes, darkTheme = false)
 
-@Preview(widthDp = 360, heightDp = 696, showBackground = true)
+@Preview(name = "Sin mensajes Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun SoloLecturaPreview() = ChatPreview(ChatUiState.SoloLectura(mensajesChatDemo, listOf(encuestaChatDemo)))
+private fun SinMensajesOscuroPreview() = ChatPreview(ChatUiState.SinMensajes, darkTheme = true)
 
-@Preview(widthDp = 360, heightDp = 696, showBackground = true)
+@Preview(name = "Bloqueado Claro", widthDp = 360, heightDp = 696, showBackground = true)
 @Composable
-private fun CargandoPreview() = ChatPreview(ChatUiState.Cargando)
+private fun BloqueadoClaroPreview() = ChatPreview(ChatUiState.Bloqueado, darkTheme = false)
 
-@Preview(widthDp = 360, heightDp = 696, showBackground = true)
+@Preview(name = "Bloqueado Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun ErrorPreview() = ChatPreview(ChatUiState.Error)
+private fun BloqueadoOscuroPreview() = ChatPreview(ChatUiState.Bloqueado, darkTheme = true)
+
+@Preview(name = "Solo lectura Claro", widthDp = 360, heightDp = 696, showBackground = true)
+@Composable
+private fun SoloLecturaClaroPreview() =
+    ChatPreview(ChatUiState.SoloLectura(mensajesChatDemo, listOf(encuestaChatDemo)), darkTheme = false)
+
+@Preview(name = "Solo lectura Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun SoloLecturaOscuroPreview() =
+    ChatPreview(ChatUiState.SoloLectura(mensajesChatDemo, listOf(encuestaChatDemo)), darkTheme = true)
+
+@Preview(name = "Cargando Claro", widthDp = 360, heightDp = 696, showBackground = true)
+@Composable
+private fun CargandoClaroPreview() = ChatPreview(ChatUiState.Cargando, darkTheme = false)
+
+@Preview(name = "Cargando Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun CargandoOscuroPreview() = ChatPreview(ChatUiState.Cargando, darkTheme = true)
+
+@Preview(name = "Error Claro", widthDp = 360, heightDp = 696, showBackground = true)
+@Composable
+private fun ErrorClaroPreview() = ChatPreview(ChatUiState.Error, darkTheme = false)
+
+@Preview(name = "Error Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ErrorOscuroPreview() = ChatPreview(ChatUiState.Error, darkTheme = true)
+
+@Preview(name = "Participando Claro", widthDp = 360, heightDp = 696, showBackground = true)
+@Composable
+private fun ParticipandoClaroPreview() =
+    ChatPreview(ChatUiState.Conversacion(mensajesChatDemo, listOf(encuestaChatDemo)), darkTheme = false, confirmados = 9)
+
+@Preview(name = "Participando Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ParticipandoOscuroPreview() =
+    ChatPreview(ChatUiState.Conversacion(mensajesChatDemo, listOf(encuestaChatDemo)), darkTheme = true, confirmados = 9)

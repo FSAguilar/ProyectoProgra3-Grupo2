@@ -1,5 +1,9 @@
 package com.example.vamospues.ui.screens.perfil
 
+import android.content.res.Configuration
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,32 +18,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -54,30 +54,36 @@ import com.example.vamospues.model.estado.EnProceso
 import com.example.vamospues.model.estado.Finalizado
 import com.example.vamospues.model.estado.Lleno
 import com.example.vamospues.model.estado.PendienteModeracion
+import com.example.vamospues.ui.components.AuroraBackground
+import com.example.vamospues.ui.components.ExpressiveHeader
+import com.example.vamospues.ui.theme.FullShape
 import com.example.vamospues.ui.theme.MyApplicationTheme
+import com.example.vamospues.ui.theme.honeyMistColors
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val fechaHistorial = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es"))
-private val AltoEsqueleto = 112.dp
+private val AltoEsqueleto = 120.dp
+private const val OpacidadKarmaSunrise = 0.92f
+private const val OpacidadEsqueleto = 0.65f
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PerfilScreen(
     state: PerfilUiState,
     onReintentar: () -> Unit,
     onAdmin: (() -> Unit)? = null,
     selectorDemo: (@Composable () -> Unit)? = null,
+    onVolver: (() -> Unit)? = null,
 ) {
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val accionVolver: () -> Unit = onVolver ?: { backDispatcher?.onBackPressed() }
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
-                title = { Text("Mi perfil", style = MaterialTheme.typography.titleMedium) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.primary,
-                ),
+            ExpressiveHeader(
+                titulo = "Mi perfil",
+                onVolver = accionVolver,
             )
         },
     ) { padding ->
@@ -96,32 +102,55 @@ fun PerfilScreen(
 
 @Composable
 private fun ContenidoPerfil(state: PerfilUiState.Contenido, onAdmin: (() -> Unit)?) {
+    val colores = MaterialTheme.colorScheme
+    val extras = MaterialTheme.honeyMistColors
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 24.dp, end = 16.dp, bottom = 8.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
     ) {
         item {
             Identidad(state.usuario)
             Spacer(Modifier.height(16.dp))
+            TarjetaKarma(state.usuario.reputacionKarma)
+            Spacer(Modifier.height(12.dp))
             EstadoDeCuenta(state.estadoCuenta)
-            Spacer(Modifier.height(24.dp))
-            Text("Medallas", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = "Medallas",
+                style = MaterialTheme.typography.titleMedium,
+                color = colores.onSurface,
+            )
             Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Medalla("Asistente\npuntual", Modifier.weight(1f))
-                Medalla("Organizador\nconfiable", Modifier.weight(1f))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Medalla(
+                    etiqueta = "Asistente\npuntual",
+                    fondo = colores.secondaryContainer,
+                    contenido = colores.onSecondaryContainer,
+                    modifier = Modifier.weight(1f),
+                )
+                Medalla(
+                    etiqueta = "Organizador\nconfiable",
+                    fondo = extras.accentBlue,
+                    contenido = extras.onAccentBlue,
+                    modifier = Modifier.weight(1f),
+                )
             }
-            Spacer(Modifier.height(24.dp))
-            Text("Historial de lobbies", style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = "Historial de lobbies",
+                style = MaterialTheme.typography.titleMedium,
+                color = colores.onSurface,
+            )
+            Spacer(Modifier.height(12.dp))
         }
         if (state.historial.isEmpty()) {
             item {
                 Text(
-                    "Aún no has participado en un lobby.\nTus próximos planes aparecerán aquí.",
-                    modifier = Modifier.padding(top = 8.dp),
+                    text = "Aún no has participado en un lobby.\nTus próximos planes aparecerán aquí.",
+                    modifier = Modifier.padding(top = 4.dp),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colores.onSurfaceVariant,
                 )
             }
         } else {
@@ -133,8 +162,12 @@ private fun ContenidoPerfil(state: PerfilUiState.Contenido, onAdmin: (() -> Unit
         if (onAdmin != null) {
             item {
                 Spacer(Modifier.height(16.dp))
-                Button(onClick = onAdmin, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text("Panel de administración")
+                Button(
+                    onClick = onAdmin,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = FullShape,
+                ) {
+                    Text(text = "Panel de administración", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -143,27 +176,82 @@ private fun ContenidoPerfil(state: PerfilUiState.Contenido, onAdmin: (() -> Unit
 
 @Composable
 private fun Identidad(usuario: Usuario) {
-    Column(
-        Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    val colores = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Icon(
-            Icons.Outlined.AccountCircle, contentDescription = null,
-            modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary,
+            imageVector = Icons.Outlined.AccountCircle,
+            contentDescription = null,
+            modifier = Modifier.size(56.dp),
+            tint = colores.primary,
         )
-        Spacer(Modifier.height(0.dp))
-        Text(usuario.nombre, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.primaryContainer,
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                "Karma ${usuario.reputacionKarma}",
-                modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.tertiary,
+                text = usuario.nombre,
+                style = MaterialTheme.typography.headlineSmall,
+                color = colores.onSurface,
             )
+            Text(
+                text = "Mi perfil · VamosPues",
+                style = MaterialTheme.typography.bodySmall,
+                color = colores.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TarjetaKarma(reputacionKarma: Int) {
+    val colores = MaterialTheme.colorScheme
+    val karmaBrush = Brush.linearGradient(
+        colors = listOf(
+            colores.primaryContainer.copy(alpha = OpacidadKarmaSunrise),
+            colores.secondaryContainer.copy(alpha = OpacidadKarmaSunrise),
+        ),
+    )
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, colores.outlineVariant.copy(alpha = 0.5f)),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(karmaBrush)
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = colores.surface.copy(alpha = 0.45f),
+                modifier = Modifier.size(52.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "$reputacionKarma",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = colores.onPrimaryContainer,
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Karma",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colores.onPrimaryContainer,
+                )
+                Text(
+                    text = "Cada encuentro cuenta.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colores.onPrimaryContainer,
+                )
+            }
         }
     }
 }
@@ -179,41 +267,100 @@ private fun EstadoDeCuenta(estado: EstadoCuenta) {
         EstadoCuenta.BANEADA -> "Cuenta baneada" to
             "Tu acceso fue retirado por incumplir las normas de seguridad."
     }
-    val activa = estado == EstadoCuenta.ACTIVA
-    val color = if (activa) colores.tertiary else colores.error
-    Card(
+    val (fondo, contenido, icono) = when (estado) {
+        EstadoCuenta.ACTIVA -> Triple(
+            colores.tertiaryContainer,
+            colores.onTertiaryContainer,
+            Icons.Outlined.Check,
+        )
+        EstadoCuenta.SUSPENDIDA -> Triple(
+            colores.secondaryContainer,
+            colores.onSecondaryContainer,
+            Icons.Outlined.Shield,
+        )
+        EstadoCuenta.BANEADA -> Triple(
+            colores.errorContainer,
+            colores.onErrorContainer,
+            Icons.Outlined.Shield,
+        )
+    }
+
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = colores.secondaryContainer),
+        shape = MaterialTheme.shapes.large,
+        color = fondo,
+        contentColor = contenido,
+        border = BorderStroke(1.dp, colores.outlineVariant.copy(alpha = 0.4f)),
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(if (activa) Icons.Outlined.Check else Icons.Outlined.Shield, null, tint = color)
-                Text(titulo, style = MaterialTheme.typography.titleMedium, color = color)
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = icono,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = contenido,
+                )
+                Text(
+                    text = titulo,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = contenido,
+                )
             }
-            Text(mensaje, style = MaterialTheme.typography.bodyMedium, color = colores.onSurfaceVariant)
+            Text(
+                text = mensaje,
+                style = MaterialTheme.typography.bodyMedium,
+                color = contenido,
+            )
         }
     }
 }
 
 @Composable
-private fun Medalla(etiqueta: String, modifier: Modifier) {
-    Card(
+private fun Medalla(
+    etiqueta: String,
+    fondo: Color,
+    contenido: Color,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        shape = MaterialTheme.shapes.medium,
+        color = fondo,
+        contentColor = contenido,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Outlined.StarBorder, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(etiqueta, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Icon(
+                imageVector = Icons.Outlined.StarBorder,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = contenido,
+            )
+            Text(
+                text = etiqueta,
+                style = MaterialTheme.typography.labelSmall,
+                color = contenido,
+            )
         }
     }
 }
 
 @Composable
 private fun LobbyHistorial(lobby: Lobby, usuarioId: String) {
+    val colores = MaterialTheme.colorScheme
     val participacion = lobby.participaciones.firstOrNull { it.participante.id == usuarioId }
     val estado = when (lobby.estadoActual) {
         is PendienteModeracion -> "Pendiente de moderación"
@@ -235,38 +382,54 @@ private fun LobbyHistorial(lobby: Lobby, usuarioId: String) {
         }
     }
     val fecha = lobby.fechaHora.format(fechaHistorial).trimEnd('.')
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        shape = MaterialTheme.shapes.large,
+        color = colores.surface,
+        border = BorderStroke(1.dp, colores.outlineVariant.copy(alpha = 0.5f)),
     ) {
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
         ) {
-            Text(lobby.titulo, style = MaterialTheme.typography.titleMedium)
-            Text(listOfNotNull(fecha, estado, rol).joinToString(" · "), style = MaterialTheme.typography.labelSmall)
+            Text(
+                text = lobby.titulo,
+                style = MaterialTheme.typography.titleMedium,
+                color = colores.onSurface,
+            )
+            Text(
+                text = listOfNotNull(fecha, estado, rol).joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall,
+                color = colores.onSurfaceVariant,
+            )
         }
     }
 }
 
 @Composable
 private fun PerfilCargando() {
+    val colores = MaterialTheme.colorScheme
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 16.dp).padding(top = 80.dp)
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp, vertical = 16.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
-        verticalArrangement = Arrangement.spacedBy(32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        LinearProgressIndicator(Modifier.fillMaxWidth())
         Text(
-            "Cargando tu perfil...",
-            modifier = Modifier.padding(bottom = 16.dp),
+            text = "Cargando tu perfil...",
             style = MaterialTheme.typography.bodyMedium,
+            color = colores.onSurfaceVariant,
         )
         repeat(3) {
             Surface(
-                modifier = Modifier.fillMaxWidth().weight(1f, fill = false).height(AltoEsqueleto),
-                shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.secondaryContainer,
+                modifier = Modifier.fillMaxWidth().height(AltoEsqueleto),
+                shape = MaterialTheme.shapes.large,
+                color = colores.surface.copy(alpha = OpacidadEsqueleto),
+                border = BorderStroke(1.dp, colores.outlineVariant.copy(alpha = 0.4f)),
             ) {}
         }
     }
@@ -274,35 +437,58 @@ private fun PerfilCargando() {
 
 @Composable
 private fun PerfilError(onReintentar: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Box(Modifier.weight(3f).fillMaxWidth().padding(top = 32.dp), contentAlignment = Alignment.Center) {
+    val colores = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = colores.surface,
+            border = BorderStroke(1.dp, colores.outlineVariant.copy(alpha = 0.5f)),
+        ) {
             Column(
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                Surface(
+                    shape = CircleShape,
+                    color = colores.errorContainer.copy(alpha = 0.5f),
+                    modifier = Modifier.size(56.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.ErrorOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(32.dp),
+                            tint = colores.error,
+                        )
+                    }
+                }
                 Text(
-                    "No pudimos cargar tu perfil",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    text = "No pudimos cargar tu perfil",
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = colores.onSurface,
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    "Revisa la conexión. Tus datos no se han perdido.",
-                    modifier = Modifier.padding(horizontal = 24.dp),
+                    text = "Revisa la conexión. Tus datos no se han perdido.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colores.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
+                Spacer(Modifier.height(4.dp))
+                Button(
+                    onClick = onReintentar,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    shape = FullShape,
+                ) {
+                    Text(text = "Reintentar", style = MaterialTheme.typography.labelLarge)
+                }
             }
         }
-        OutlinedButton(onClick = onReintentar, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.Refresh, null, Modifier.align(Alignment.CenterStart))
-                Text("Reintentar")
-            }
-        }
-        Spacer(Modifier.weight(1f))
     }
 }
 
@@ -314,36 +500,77 @@ internal fun perfilDe(usuario: Usuario): PerfilUiState.Contenido {
 }
 
 @Composable
-private fun PerfilPreview(state: PerfilUiState, admin: Boolean = false) {
-    MyApplicationTheme {
-        PerfilScreen(state, onReintentar = {}, onAdmin = if (admin) ({}) else null)
+private fun PerfilPreview(
+    state: PerfilUiState,
+    admin: Boolean = false,
+    darkTheme: Boolean = false,
+) {
+    MyApplicationTheme(darkTheme = darkTheme) {
+        AuroraBackground(modifier = Modifier.fillMaxSize()) {
+            PerfilScreen(
+                state = state,
+                onReintentar = {},
+                onAdmin = if (admin) ({}) else null,
+                onVolver = {},
+            )
+        }
     }
 }
 
-@Preview(widthDp = 360, heightDp = 696, showBackground = true)
+@Preview(name = "Activa Claro", widthDp = 360, heightDp = 696, showBackground = true)
 @Composable
-private fun ActivaPreview() = PerfilPreview(perfilDe(FakeData.usuarioActual))
+private fun ActivaClaroPreview() = PerfilPreview(perfilDe(FakeData.usuarioActual), darkTheme = false)
 
-@Preview(widthDp = 360, heightDp = 696, showBackground = true)
+@Preview(name = "Activa Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun SinHistorialPreview() = PerfilPreview(PerfilUiState.Contenido(FakeData.usuarioActual, emptyList()))
+private fun ActivaOscuroPreview() = PerfilPreview(perfilDe(FakeData.usuarioActual), darkTheme = true)
 
-@Preview(widthDp = 360, heightDp = 696, showBackground = true)
+@Preview(name = "Sin historial Claro", widthDp = 360, heightDp = 696, showBackground = true)
 @Composable
-private fun SuspendidaPreview() = PerfilPreview(perfilDe(FakeData.usuarioSuspendido))
+private fun SinHistorialClaroPreview() =
+    PerfilPreview(PerfilUiState.Contenido(FakeData.usuarioActual, emptyList()), darkTheme = false)
 
-@Preview(widthDp = 360, heightDp = 696, showBackground = true)
+@Preview(name = "Sin historial Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun BaneadaPreview() = PerfilPreview(perfilDe(FakeData.usuarioBaneado))
+private fun SinHistorialOscuroPreview() =
+    PerfilPreview(PerfilUiState.Contenido(FakeData.usuarioActual, emptyList()), darkTheme = true)
 
-@Preview(widthDp = 360, heightDp = 696, showBackground = true)
+@Preview(name = "Suspendida Claro", widthDp = 360, heightDp = 696, showBackground = true)
 @Composable
-private fun CargandoPreview() = PerfilPreview(PerfilUiState.Cargando)
+private fun SuspendidaClaroPreview() = PerfilPreview(perfilDe(FakeData.usuarioSuspendido), darkTheme = false)
 
-@Preview(widthDp = 360, heightDp = 696, showBackground = true)
+@Preview(name = "Suspendida Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun ErrorPreview() = PerfilPreview(PerfilUiState.Error)
+private fun SuspendidaOscuroPreview() = PerfilPreview(perfilDe(FakeData.usuarioSuspendido), darkTheme = true)
 
-@Preview(widthDp = 360, heightDp = 696, showBackground = true)
+@Preview(name = "Baneada Claro", widthDp = 360, heightDp = 696, showBackground = true)
 @Composable
-private fun AdminPreview() = PerfilPreview(perfilDe(FakeData.administrador), admin = true)
+private fun BaneadaClaroPreview() = PerfilPreview(perfilDe(FakeData.usuarioBaneado), darkTheme = false)
+
+@Preview(name = "Baneada Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun BaneadaOscuroPreview() = PerfilPreview(perfilDe(FakeData.usuarioBaneado), darkTheme = true)
+
+@Preview(name = "Cargando Claro", widthDp = 360, heightDp = 696, showBackground = true)
+@Composable
+private fun CargandoClaroPreview() = PerfilPreview(PerfilUiState.Cargando, darkTheme = false)
+
+@Preview(name = "Cargando Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun CargandoOscuroPreview() = PerfilPreview(PerfilUiState.Cargando, darkTheme = true)
+
+@Preview(name = "Error Claro", widthDp = 360, heightDp = 696, showBackground = true)
+@Composable
+private fun ErrorClaroPreview() = PerfilPreview(PerfilUiState.Error, darkTheme = false)
+
+@Preview(name = "Error Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ErrorOscuroPreview() = PerfilPreview(PerfilUiState.Error, darkTheme = true)
+
+@Preview(name = "Admin Claro", widthDp = 360, heightDp = 696, showBackground = true)
+@Composable
+private fun AdminClaroPreview() = PerfilPreview(perfilDe(FakeData.administrador), admin = true, darkTheme = false)
+
+@Preview(name = "Admin Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun AdminOscuroPreview() = PerfilPreview(perfilDe(FakeData.administrador), admin = true, darkTheme = true)
