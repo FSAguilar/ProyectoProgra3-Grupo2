@@ -3,7 +3,20 @@ package com.example.vamospues.ui.screens.explorar
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -12,7 +25,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -29,10 +49,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.vamospues.Config
-import com.example.vamospues.data.FakeData
-import com.example.vamospues.model.Lobby
-import com.example.vamospues.model.estado.Activo
 import com.example.vamospues.ui.components.AuroraBackground
 import com.example.vamospues.ui.components.DemoEstadoSelector
 import com.example.vamospues.ui.components.EstadoVacioCard
@@ -40,90 +59,82 @@ import com.example.vamospues.ui.components.LobbyCard
 import com.example.vamospues.ui.theme.BrandTypography
 import com.example.vamospues.ui.theme.FullShape
 import com.example.vamospues.ui.theme.MyApplicationTheme
-import java.time.format.DateTimeFormatter
-
-enum class ExplorarUiVariant(val etiqueta: String) {
-    CONTENIDO("Contenido"),
-    SIN_RESULTADOS("Sin resultados"),
-    CARGANDO("Cargando"),
-    ERROR("Error"),
-    PARTICIPANDO("Participando"),
-}
+import java.time.LocalDate
+import java.time.LocalDateTime
 
 private const val CrearLobby = "Crear lobby"
-private const val LobbyParticipandoDemo = "lobby-1"
-private val Categorias = listOf("Fútbol", "Vóley", "Cine", "Juegos")
-private val Radios = listOf("2 km", "5 km", "10 km")
-private val FormatoHora = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
 fun ExplorarScreen(
-    lobbies: List<Lobby> = FakeData.lobbies,
     onLobbyClick: (String) -> Unit,
     onCreateLobbyClick: () -> Unit,
     modifier: Modifier = Modifier,
+    viewModel: ExplorarViewModel = viewModel(factory = ExplorarViewModel.factory(LocalContext.current)),
 ) {
-    var categoria by rememberSaveable { mutableStateOf<String?>("Fútbol") }
-    var radio by rememberSaveable { mutableStateOf("5 km") }
-    var varianteDemo by rememberSaveable { mutableStateOf(ExplorarUiVariant.CONTENIDO) }
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var varianteDemo by rememberSaveable { mutableStateOf<ExplorarUiVariant?>(null) }
 
-    val lobbiesPublicos = lobbies.filter { lobby ->
-        val nombre = lobby.categoria.nombre
-        val coincideCategoria = categoria == null ||
-            nombre.equals(categoria, ignoreCase = true) ||
-            (categoria == "Juegos" && nombre.equals("Juegos de mesa", ignoreCase = true))
-        lobby.esPublico() && lobby.estadoActual is Activo && coincideCategoria
-    }
-    val variante = if (varianteDemo.muestraLobbies() && lobbiesPublicos.isEmpty()) {
-        ExplorarUiVariant.SIN_RESULTADOS
+    val estadoMostrado = if (Config.MODO_DEMO && varianteDemo != null) {
+        aplicarVarianteDemo(state, varianteDemo!!)
     } else {
-        varianteDemo
+        state
     }
 
-    VistaExplorar(
-        variante = variante,
-        lobbies = lobbiesPublicos,
-        categoria = categoria,
-        radio = radio,
-        onCategoria = { categoria = if (categoria == it) null else it },
-        onRadio = { radio = it },
+    ExplorarScreen(
+        state = estadoMostrado,
+        onCategoriaSelected = { categoria ->
+            varianteDemo = null
+            viewModel.alternarCategoria(categoria)
+        },
+        onRadioSelected = { radioKm ->
+            varianteDemo = null
+            viewModel.seleccionarRadioKm(radioKm)
+        },
         onLobbyClick = onLobbyClick,
         onCreateLobbyClick = onCreateLobbyClick,
-        onReintentar = { varianteDemo = ExplorarUiVariant.CONTENIDO },
+        onReintentar = {
+            varianteDemo = null
+            viewModel.reintentar()
+        },
         modifier = modifier,
-        selectorDemo = {
-            if (Config.MODO_DEMO) {
+        selectorDemo = if (Config.MODO_DEMO) {
+            {
+                val actual = varianteDemo ?: when (estadoMostrado) {
+                    is ExplorarUiState.Cargando -> ExplorarUiVariant.CARGANDO
+                    is ExplorarUiState.Error -> ExplorarUiVariant.ERROR
+                    is ExplorarUiState.SinResultados -> ExplorarUiVariant.SIN_RESULTADOS
+                    is ExplorarUiState.Contenido -> ExplorarUiVariant.CONTENIDO
+                }
                 DemoEstadoSelector(
                     estados = ExplorarUiVariant.entries.map { it.etiqueta },
-                    estadoActual = varianteDemo.etiqueta,
+                    estadoActual = actual.etiqueta,
                     onEstadoSelected = { etiqueta ->
                         varianteDemo = ExplorarUiVariant.entries.first { it.etiqueta == etiqueta }
                     },
                 )
             }
-        },
+        } else null,
     )
 }
 
-private fun ExplorarUiVariant.muestraLobbies() =
-    this == ExplorarUiVariant.CONTENIDO || this == ExplorarUiVariant.PARTICIPANDO
-
 @Composable
-private fun VistaExplorar(
-    variante: ExplorarUiVariant,
-    lobbies: List<Lobby>,
-    categoria: String?,
-    radio: String,
-    onCategoria: (String) -> Unit,
-    onRadio: (String) -> Unit,
+fun ExplorarScreen(
+    state: ExplorarUiState,
+    onCategoriaSelected: (String) -> Unit,
+    onRadioSelected: (Int) -> Unit,
     onLobbyClick: (String) -> Unit,
     onCreateLobbyClick: () -> Unit,
     onReintentar: () -> Unit,
     modifier: Modifier = Modifier,
-    selectorDemo: @Composable () -> Unit = {},
+    selectorDemo: (@Composable () -> Unit)? = null,
 ) {
     val colores = MaterialTheme.colorScheme
-    val mostrarCrear = variante.muestraLobbies() || variante == ExplorarUiVariant.SIN_RESULTADOS
+    val mostrarCrear = state is ExplorarUiState.Contenido || state is ExplorarUiState.SinResultados
+    val categorias = when (state) {
+        is ExplorarUiState.Contenido -> state.categorias
+        is ExplorarUiState.SinResultados -> state.categorias
+        else -> CATEGORIAS_EXPLORAR_DEFECTO
+    }
 
     Scaffold(
         modifier = modifier,
@@ -144,11 +155,13 @@ private fun VistaExplorar(
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            selectorDemo()
+            selectorDemo?.invoke()
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 16.dp, end = 16.dp, top = 12.dp,
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 12.dp,
                     bottom = if (mostrarCrear) 80.dp else 16.dp,
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -161,11 +174,11 @@ private fun VistaExplorar(
                         modifier = Modifier.fillMaxWidth().selectableGroup(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Categorias.forEach { nombre ->
+                        categorias.forEach { nombre ->
                             FiltroExplorar(
                                 etiqueta = nombre,
-                                seleccionado = nombre == categoria,
-                                onClick = { onCategoria(nombre) },
+                                seleccionado = nombre == state.categoriaSeleccionada,
+                                onClick = { onCategoriaSelected(nombre) },
                                 modifier = Modifier.weight(1f),
                                 conBorde = true,
                             )
@@ -178,11 +191,11 @@ private fun VistaExplorar(
                             modifier = Modifier.fillMaxWidth().padding(4.dp).selectableGroup(),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Radios.forEach { distancia ->
+                            RADIOS_KM_DISPONIBLES.forEach { radioKm ->
                                 FiltroExplorar(
-                                    etiqueta = distancia,
-                                    seleccionado = distancia == radio,
-                                    onClick = { onRadio(distancia) },
+                                    etiqueta = "$radioKm km",
+                                    seleccionado = radioKm == state.radioKmSeleccionado,
+                                    onClick = { onRadioSelected(radioKm) },
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -190,35 +203,95 @@ private fun VistaExplorar(
                     }
                 }
 
-                when (variante) {
-                    ExplorarUiVariant.CONTENIDO, ExplorarUiVariant.PARTICIPANDO -> {
+                when (state) {
+                    is ExplorarUiState.Contenido -> {
                         item {
+                            val subtituloOrigen = if (state.tieneOrigenUbicacion) {
+                                "CERCA DE TI  ·  SOLO LOBBIES PÚBLICOS"
+                            } else {
+                                "SOLO LOBBIES PÚBLICOS  ·  SIN ORIGEN DE UBICACIÓN"
+                            }
                             Text(
-                                "CERCA DE TI  ·  SOLO LOBBIES PÚBLICOS",
+                                subtituloOrigen,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = colores.onSurface,
                             )
                         }
-                        items(lobbies, key = { it.id }) { lobby ->
+                        items(state.lobbies, key = { it.id }) { lobby ->
                             TarjetaExplorar(
                                 lobby = lobby,
-                                simularParticipacion = variante == ExplorarUiVariant.PARTICIPANDO &&
-                                    lobby.id == LobbyParticipandoDemo,
+                                fechaReferencia = state.fechaReferencia,
                                 onClick = { onLobbyClick(lobby.id) },
                             )
                         }
                     }
-                    ExplorarUiVariant.SIN_RESULTADOS -> item {
+                    is ExplorarUiState.SinResultados -> item {
+                        val mensajeVacio = if (state.tieneOrigenUbicacion) {
+                            "No hay planes con estos filtros. Prueba un radio mayor."
+                        } else {
+                            "No hay planes públicos activos para los filtros seleccionados."
+                        }
                         EstadoVacioCard(
                             titulo = "Sin lobbies cerca",
-                            mensaje = "No hay planes con estos filtros. Prueba un radio de 10 km.",
+                            mensaje = mensajeVacio,
                         )
                     }
-                    ExplorarUiVariant.CARGANDO -> item { CargandoExplorar() }
-                    ExplorarUiVariant.ERROR -> item { ErrorExplorar(onReintentar) }
+                    is ExplorarUiState.Cargando -> item { CargandoExplorar() }
+                    is ExplorarUiState.Error -> item { ErrorExplorar(onReintentar) }
                 }
             }
         }
+    }
+}
+
+private fun aplicarVarianteDemo(
+    base: ExplorarUiState,
+    variante: ExplorarUiVariant,
+): ExplorarUiState {
+    val hoyDemo = LocalDate.of(2026, 12, 4)
+    val lobbiesDemo = if (base is ExplorarUiState.Contenido && base.lobbies.isNotEmpty()) {
+        base.lobbies
+    } else {
+        lobbiesPreviewDemo(hoyDemo)
+    }
+    return when (variante) {
+        ExplorarUiVariant.CONTENIDO -> ExplorarUiState.Contenido(
+            lobbies = lobbiesDemo,
+            categorias = CATEGORIAS_EXPLORAR_DEFECTO,
+            categoriaSeleccionada = base.categoriaSeleccionada ?: "Fútbol",
+            radioKmSeleccionado = base.radioKmSeleccionado,
+            tieneOrigenUbicacion = true,
+            fechaReferencia = hoyDemo,
+        )
+        ExplorarUiVariant.PARTICIPANDO -> ExplorarUiState.Contenido(
+            lobbies = lobbiesDemo.mapIndexed { index, item ->
+                if (index == 0 && item.cuposDisponibles > 0) {
+                    item.copy(cuposDisponibles = item.cuposDisponibles - 1)
+                } else {
+                    item
+                }
+            },
+            categorias = CATEGORIAS_EXPLORAR_DEFECTO,
+            categoriaSeleccionada = base.categoriaSeleccionada ?: "Fútbol",
+            radioKmSeleccionado = base.radioKmSeleccionado,
+            tieneOrigenUbicacion = true,
+            fechaReferencia = hoyDemo,
+        )
+        ExplorarUiVariant.SIN_RESULTADOS -> ExplorarUiState.SinResultados(
+            categorias = CATEGORIAS_EXPLORAR_DEFECTO,
+            categoriaSeleccionada = base.categoriaSeleccionada,
+            radioKmSeleccionado = base.radioKmSeleccionado,
+            tieneOrigenUbicacion = false,
+        )
+        ExplorarUiVariant.CARGANDO -> ExplorarUiState.Cargando(
+            categoriaSeleccionada = base.categoriaSeleccionada,
+            radioKmSeleccionado = base.radioKmSeleccionado,
+        )
+        ExplorarUiVariant.ERROR -> ExplorarUiState.Error(
+            mensaje = "No pudimos cargar",
+            categoriaSeleccionada = base.categoriaSeleccionada,
+            radioKmSeleccionado = base.radioKmSeleccionado,
+        )
     }
 }
 
@@ -288,25 +361,26 @@ private fun FiltroExplorar(
 }
 
 @Composable
-private fun TarjetaExplorar(lobby: Lobby, simularParticipacion: Boolean, onClick: () -> Unit) {
-    val disponibles = lobby.cuposDisponibles()
-    val ocupados = lobby.cupoMaximo - disponibles
-    val ocupadosVisibles = if (simularParticipacion && ocupados == 8 && lobby.cupoMaximo == 10) 9 else ocupados
-    val cuposVisibles = lobby.cupoMaximo - ocupadosVisibles
-    val etiquetaCupos = when (cuposVisibles) {
+private fun TarjetaExplorar(
+    lobby: ExplorarLobbyItem,
+    fechaReferencia: LocalDate,
+    onClick: () -> Unit,
+) {
+    val disponibles = lobby.cuposDisponibles.coerceAtLeast(0)
+    val ocupados = (lobby.cupoMaximo - disponibles).coerceAtLeast(0)
+    val etiquetaCupos = when (disponibles) {
         0 -> "Completo"
         1 -> "Queda 1 lugar"
-        else -> "Quedan $cuposVisibles lugares"
+        else -> "Quedan $disponibles lugares"
     }
-    val distancia = if (lobby.id == LobbyParticipandoDemo) "1,2 km" else "3,4 km"
 
     LobbyCard(
         titulo = lobby.titulo,
-        subtitulo = "${lobby.categoria.nombre} · Hoy, ${lobby.fechaHora.format(FormatoHora)}",
-        ubicacionTexto = "${lobby.ubicacion.nombreLugar} · $distancia",
-        cuposTexto = "$etiquetaCupos · $ocupadosVisibles/${lobby.cupoMaximo}",
-        cuposProgress = ocupadosVisibles.toFloat() / lobby.cupoMaximo.coerceAtLeast(1),
-        nivelTexto = lobby.nivel.name.lowercase().replaceFirstChar { it.uppercase() },
+        subtitulo = "${lobby.categoriaNombre} · ${formatearFechaLobby(lobby.fechaHora, fechaReferencia)}",
+        ubicacionTexto = "${lobby.nombreLugar} · ${lobby.distanciaTexto}",
+        cuposTexto = "$etiquetaCupos · $ocupados/${lobby.cupoMaximo}",
+        cuposProgress = ocupados.toFloat() / lobby.cupoMaximo.coerceAtLeast(1),
+        nivelTexto = lobby.nivelTexto,
         onClick = onClick,
     )
 }
@@ -368,17 +442,42 @@ private fun ErrorExplorar(onReintentar: () -> Unit) {
     }
 }
 
+private fun lobbiesPreviewDemo(hoy: LocalDate): List<ExplorarLobbyItem> = listOf(
+    ExplorarLobbyItem(
+        id = "preview-1",
+        titulo = "Fútbol al caer la tarde",
+        categoriaNombre = "Fútbol",
+        fechaHora = LocalDateTime.of(hoy.year, hoy.month, hoy.dayOfMonth, 19, 0),
+        nombreLugar = "Cancha Los Pinos",
+        cuposDisponibles = 2,
+        cupoMaximo = 10,
+        nivelTexto = "Principiante",
+        distanciaMetros = 1200.0,
+        distanciaTexto = "1,2 km",
+    ),
+    ExplorarLobbyItem(
+        id = "preview-2",
+        titulo = "Partido entre amigos",
+        categoriaNombre = "Fútbol",
+        fechaHora = LocalDateTime.of(hoy.plusDays(1).year, hoy.plusDays(1).month, hoy.plusDays(1).dayOfMonth, 18, 0),
+        nombreLugar = "Polideportivo Norte",
+        cuposDisponibles = 4,
+        cupoMaximo = 10,
+        nivelTexto = "Avanzado",
+        distanciaMetros = 3400.0,
+        distanciaTexto = "3,4 km",
+    ),
+)
+
 @Composable
 private fun VistaPreviaExplorar(variante: ExplorarUiVariant) {
+    val estado = aplicarVarianteDemo(ExplorarUiState.Cargando("Fútbol", 5), variante)
     MyApplicationTheme {
         AuroraBackground(Modifier.fillMaxSize()) {
-            VistaExplorar(
-                variante = variante,
-                lobbies = FakeData.lobbies.filter { it.esPublico() && it.estadoActual is Activo },
-                categoria = "Fútbol",
-                radio = "5 km",
-                onCategoria = {},
-                onRadio = {},
+            ExplorarScreen(
+                state = estado,
+                onCategoriaSelected = {},
+                onRadioSelected = {},
                 onLobbyClick = {},
                 onCreateLobbyClick = {},
                 onReintentar = {},

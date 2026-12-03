@@ -55,10 +55,18 @@ open class Usuario(
         ).also(lobbiesCreados::add)
     }
 
+    internal fun registrarLobbyCreado(lobby: Lobby) {
+        if (lobbiesCreados.none { it.id == lobby.id }) {
+            lobbiesCreados.add(lobby)
+        }
+    }
+
     fun unirseALobby(lobby: Lobby): Participacion = lobby.agregarParticipante(this)
 
     internal fun registrarParticipacion(participacion: Participacion) {
-        participacionesRegistradas.add(participacion)
+        if (participacionesRegistradas.none { it === participacion }) {
+            participacionesRegistradas.add(participacion)
+        }
     }
 
     fun reportarLobby(lobby: Lobby, motivo: String): Reporte {
@@ -68,6 +76,6 @@ open class Usuario(
 
     fun realizarCheckIn(lobby: Lobby) {
         // Fase 2: validar el horario y la ubicación del check-in.
-        lobby.participaciones.firstOrNull { it.participante === this }?.marcarCheckIn()
+        lobby.participaciones.firstOrNull { it.participante.id == id }?.marcarCheckIn()
     }
 }
