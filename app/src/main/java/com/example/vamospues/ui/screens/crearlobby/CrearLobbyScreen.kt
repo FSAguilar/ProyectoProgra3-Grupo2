@@ -35,6 +35,7 @@ import com.example.vamospues.model.enums.Visibilidad
 import com.example.vamospues.ui.components.AuroraBackground
 import com.example.vamospues.ui.components.DemoEstadoSelector
 import com.example.vamospues.ui.components.ExpressiveHeader
+import com.example.vamospues.ui.components.HolidayNotice
 import com.example.vamospues.ui.components.StaticLocationMap
 import com.example.vamospues.ui.theme.FullShape
 import com.example.vamospues.ui.theme.MyApplicationTheme
@@ -195,11 +196,17 @@ fun CrearLobbyScreen(
     } else {
         viewModel(factory = LocationViewModel.Factory)
     }
+    val calendarViewModel: CalendarViewModel? = if (Config.modoDemoEnUi()) {
+        null
+    } else {
+        viewModel(factory = CalendarViewModel.Factory)
+    }
     FormularioCrearLobby(
         onBackClick = onBackClick,
         onPublishSuccess = onPublishSuccess,
         modifier = modifier,
         locationViewModel = locationViewModel,
+        calendarViewModel = calendarViewModel,
         onPublicar = onPublicar,
     )
 }
@@ -213,6 +220,7 @@ private fun FormularioCrearLobby(
     varianteInicial: CrearLobbyVariant = CrearLobbyVariant.DATOS,
     enPreview: Boolean = false,
     locationViewModel: LocationViewModel? = null,
+    calendarViewModel: CalendarViewModel? = null,
     onPublicar: ((SolicitudCrearLobby) -> Unit)? = null,
 ) {
     val demo = enPreview || Config.MODO_DEMO
@@ -244,6 +252,7 @@ private fun FormularioCrearLobby(
     var mostrarCoordenadas by rememberSaveable { mutableStateOf(false) }
     var publicacionNoDisponible by rememberSaveable { mutableStateOf(false) }
     val locationState = locationViewModel?.uiState?.collectAsStateWithLifecycle()?.value ?: LocationUiState()
+    val calendarState = calendarViewModel?.uiState?.collectAsStateWithLifecycle()?.value ?: CalendarUiState()
     val lugarConfirmado = locationState.seleccionada?.takeIf {
         it.nombreLugar == nombreLugar && it.direccion == direccion
     }
@@ -380,7 +389,10 @@ private fun FormularioCrearLobby(
             }
 
             if (mostrarFecha) {
-                SelectorFecha(fecha, hoy, cerrarSelector) { fechaDia = it.toEpochDay() }
+                SelectorFecha(fecha, hoy, cerrarSelector) {
+                    fechaDia = it.toEpochDay()
+                    calendarViewModel?.seleccionarFecha(it)
+                }
                 return@Column
             }
             Column(
@@ -454,6 +466,16 @@ private fun FormularioCrearLobby(
                         modifier = Modifier.weight(1f)
                     )
                 }
+
+                HolidayNotice(
+                    fecha = calendarState.fechaSeleccionada,
+                    feriados = calendarState.feriados,
+                    cargando = calendarState.cargando,
+                    mensaje = calendarState.errorLocal ?: calendarState.avisoRemoto,
+                    cacheDesactualizada = calendarState.estadoCache == EstadoCacheCalendario.DESACTUALIZADA,
+                    mostrandoCache = calendarState.estadoCache != EstadoCacheCalendario.SIN_CONSULTA,
+                    onReintentar = calendarViewModel?.let { it::reintentar } ?: {},
+                )
 
                 // Cupo máximo
                 Column(modifier = Modifier.fillMaxWidth()) {
