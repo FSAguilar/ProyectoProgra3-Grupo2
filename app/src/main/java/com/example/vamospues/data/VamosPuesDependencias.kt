@@ -8,6 +8,8 @@ import com.example.vamospues.data.remote.calendar.CalendarRemoteDataSource
 import com.example.vamospues.data.local.weather.WeatherDatabase
 import com.example.vamospues.data.remote.qr.QrRemoteDataSource
 import com.example.vamospues.data.remote.weather.WeatherRemoteDataSource
+import com.example.vamospues.data.local.location.LocationDatabase
+import com.example.vamospues.data.remote.location.LocationRemoteDataSource
 import java.io.File
 
 /**
@@ -19,14 +21,25 @@ import java.io.File
 class VamosPuesDependencias private constructor(appContext: Context) {
     val database: VamosPuesDatabase = VamosPuesDatabase.obtenerInstancia(appContext)
     val identidadLocal: IdentidadLocalDao = IdentidadLocalDao(database.usuarioDao())
+    val identidadesDePrueba = IdentidadesDePrueba(database, identidadLocal)
     val lobbyRepository: LobbyRepository = LobbyRepository(
         database = database,
         identidadLocal = identidadLocal,
+        autoridadModeracion = com.example.vamospues.data.lobbies.AutoridadModeracionPorRol(
+            if (com.example.vamospues.BuildConfig.DEBUG) setOf(IdentidadesDePrueba.ID_REVISOR) else emptySet(),
+        ),
     )
     val qrRepository: QrRepository = QrRepository(
         remoteDataSource = QrRemoteDataSource.crear(),
         cacheDir = File(appContext.cacheDir, "qr_demo"),
     )
+
+    val locationRepository: LocationRepository by lazy {
+        LocationRepository(
+            LocationDatabase.obtener(appContext).locationCacheDao(),
+            LocationRemoteDataSource.crear(),
+        )
+    }
 
     val calendarRepository: CalendarRepository by lazy {
         CalendarRepository(

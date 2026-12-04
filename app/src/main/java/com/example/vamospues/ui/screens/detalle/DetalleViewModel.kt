@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.vamospues.data.LobbyRepository
 import com.example.vamospues.data.VamosPuesDependencias
 import com.example.vamospues.data.lobbies.IdentidadLocal
 import com.example.vamospues.data.lobbies.LobbiesRepository
@@ -14,9 +13,10 @@ import com.example.vamospues.model.enums.EstadoParticipacion
 import com.example.vamospues.model.estado.EstadoLobby
 import com.example.vamospues.util.Resultado
 import java.time.Clock
-import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import java.time.LocalDateTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +46,7 @@ class DetalleViewModel(
 
     private val lobbyIdActual = MutableStateFlow<String?>(null)
     private val recargaTrigger = MutableStateFlow(0)
+    private var operacionParticipacion: Job? = null
 
     private val _eventos = MutableSharedFlow<EventoDetalle>(extraBufferCapacity = 8)
     val eventos: SharedFlow<EventoDetalle> = _eventos.asSharedFlow()
@@ -66,18 +67,25 @@ class DetalleViewModel(
                         )
                         is Resultado.Exito -> {
                             val lobby = resultadoLobby.datos
-                            if (lobby == null || usuario == null) {
+                            if (lobby == null || usuario == null || !lobby.puedeVerUbicacion(usuario.id)) {
                                 DetalleUiState.Error(noEncontrado = true)
                             } else {
-                                val hoy = LocalDate.now(clock)
+                                val ahora = LocalDateTime.now(clock.withZone(lobby.zona))
+                                val hoy = ahora.toLocalDate()
                                 val accion = accionPorDefecto(lobby, usuario)
-                                val motivo = validarElegibilidadAccion(lobby, usuario, hoy)
+                                val motivo = validarElegibilidadAccion(lobby, usuario, hoy) ?: when {
+                                    accion in setOf(AccionDetalle.UNIRME, AccionDetalle.SOLICITAR) &&
+                                        lobby.fechaHora.isBefore(ahora) -> "La hora del lobby ya pasó."
+                                    else -> null
+                                }
                                 DetalleUiState.Contenido(
                                     lobby = detalleLobbyUi(lobby, usuario, hoy),
                                     accion = accion,
                                     checkInDisponibleHoy = esDiaDelEvento(lobby, hoy),
                                     accionPermitida = motivo == null,
                                     motivoRestriccion = motivo,
+                                    lobbyPersistido = lobby,
+                                    usuarioActualId = usuario.id,
                                 )
                             }
                         }
@@ -105,8 +113,8 @@ class DetalleViewModel(
     fun ejecutarAccionPrincipal(codigoInvitacion: String? = null) {
         val estado = uiState.value as? DetalleUiState.Contenido ?: return
         val lobbyId = estado.lobby.id
-        if (!estado.accionPermitida && estado.motivoRestriccion != null) {
-            _eventos.tryEmit(EventoDetalle.Mensaje(estado.motivoRestriccion))
+        if (!estado.accionPermitida) {
+            estado.motivoRestriccion?.let { _eventos.tryEmit(EventoDetalle.Mensaje(it)) }
             return
         }
         when (estado.accion) {
@@ -125,54 +133,32 @@ class DetalleViewModel(
         }
     }
 
-    fun unirse(codigoInvitacion: String? = null) {
-        val lobbyId = lobbyIdActual.value ?: return
-        viewModelScope.launch {
-            val resultado = repository.participar(lobbyId, codigoInvitacion)
-            emitirResultadoParticipacion(lobbyId, resultado)
-        }
-    }
+    fun unirse(codigoInvitacion: String? = null) =
+        ejecutarParticipacion { repository.participar(it, codigoInvitacion) }
 
-    fun solicitar(codigoInvitacion: String? = null) {
-        val lobbyId = lobbyIdActual.value ?: return
-        viewModelScope.launch {
-            val resultado = repository.participar(lobbyId, codigoInvitacion)
-            emitirResultadoParticipacion(lobbyId, resultado)
-        }
-    }
+    fun solicitar(codigoInvitacion: String? = null) = unirse(codigoInvitacion)
 
-    fun cancelarParticipacion() {
-        val lobbyId = lobbyIdActual.value ?: return
-        viewModelScope.launch {
-            val resultado = repository.cancelarParticipacion(lobbyId)
-            emitirResultadoParticipacion(lobbyId, resultado)
-        }
-    }
+    fun cancelarParticipacion() = ejecutarParticipacion(repository::cancelarParticipacion)
 
     fun aprobarSolicitud(participanteId: String) = resolverSolicitud(participanteId, aprobar = true)
 
     fun rechazarSolicitud(participanteId: String) = resolverSolicitud(participanteId, aprobar = false)
 
-    fun resolverSolicitud(participanteId: String, aprobar: Boolean) {
+    fun resolverSolicitud(participanteId: String, aprobar: Boolean) =
+        ejecutarParticipacion { repository.resolverSolicitud(it, participanteId, aprobar) }
+
+    private fun ejecutarParticipacion(accion: suspend (String) -> Resultado<EstadoParticipacion>) {
         val lobbyId = lobbyIdActual.value ?: return
-        viewModelScope.launch {
-            when (val resultado = repository.resolverSolicitud(lobbyId, participanteId, aprobar)) {
-                is Resultado.Exito -> _eventos.tryEmit(
-                    EventoDetalle.Participacion(EventoParticipacion.Actualizada(lobbyId, resultado.datos)),
-                )
-                is Resultado.Error -> _eventos.tryEmit(
-                    EventoDetalle.Participacion(EventoParticipacion.Fallida(lobbyId, resultado.mensaje)),
-                )
-            }
+        if (operacionParticipacion?.isActive == true) return
+        operacionParticipacion = viewModelScope.launch {
+            emitirResultadoParticipacion(lobbyId, accion(lobbyId))
         }
     }
 
     suspend fun revisarLobbyAutorizado(aprobar: Boolean): Resultado<EstadoLobby> {
         val lobbyId = lobbyIdActual.value
             ?: return Resultado.Error("No hay un lobby seleccionado.")
-        val repo = repository as? LobbyRepository
-            ?: return Resultado.Error("La revisión local requiere LobbyRepository.")
-        return repo.revisarLobby(lobbyId, aprobar)
+        return repository.revisarLobby(lobbyId, aprobar)
     }
 
     fun reportar() {

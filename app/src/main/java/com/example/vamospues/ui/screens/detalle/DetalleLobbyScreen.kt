@@ -139,6 +139,8 @@ fun DetalleLobbyScreen(
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     selectorDemo: (@Composable () -> Unit)? = null,
+    mapa: (@Composable () -> Unit)? = null,
+    participacion: (@Composable () -> Unit)? = null,
     /** Slot opcional debajo de UbicacionBlock; P-13 lo llena con `WeatherSection`. */
     clima: (@Composable () -> Unit)? = null,
 ) {
@@ -187,7 +189,10 @@ fun DetalleLobbyScreen(
         },
         bottomBar = {
             if (state is DetalleUiState.Contenido) {
-                BotonAccion(state.lobby, state.accion, onAccion)
+                Column {
+                    state.motivoRestriccion?.let { Text(it, Modifier.padding(horizontal = 16.dp)) }
+                    BotonAccion(state.lobby, state.accion, onAccion, state.accionPermitida)
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -197,7 +202,7 @@ fun DetalleLobbyScreen(
             when (state) {
                 DetalleUiState.Cargando -> DetalleCargando()
                 is DetalleUiState.Error -> DetalleError(state.noEncontrado, onReintentar, onVolver)
-                is DetalleUiState.Contenido -> DetalleContenido(state.lobby, state.accion, onComoLlegar, clima)
+                is DetalleUiState.Contenido -> DetalleContenido(state.lobby, state.accion, onComoLlegar, clima, mapa, participacion)
             }
         }
     }
@@ -209,6 +214,8 @@ private fun DetalleContenido(
     accion: AccionDetalle,
     onComoLlegar: () -> Unit,
     clima: (@Composable () -> Unit)? = null,
+    mapa: (@Composable () -> Unit)? = null,
+    participacion: (@Composable () -> Unit)? = null,
 ) {
     val presentacion = presentacion(lobby, accion)
     LazyColumn(
@@ -262,8 +269,10 @@ private fun DetalleContenido(
                 direccion = lobby.direccion,
                 referencia = lobby.referencia,
                 onComoLlegarClick = onComoLlegar,
+                mapa = mapa,
             )
         }
+        if (participacion != null) item { participacion() }
         if (clima != null) {
             item { clima() }
         }
@@ -340,12 +349,12 @@ private fun OrganizadorFila(nombre: String, karma: Int) {
 }
 
 @Composable
-private fun BotonAccion(lobby: DetalleLobbyUi, accion: AccionDetalle, onAccion: (AccionDetalle) -> Unit) {
+private fun BotonAccion(lobby: DetalleLobbyUi, accion: AccionDetalle, onAccion: (AccionDetalle) -> Unit, accionPermitida: Boolean) {
     val presentacion = presentacion(lobby, accion)
     Surface(color = Color.Transparent) {
         Button(
             onClick = { onAccion(accion) },
-            enabled = presentacion.habilitado,
+            enabled = presentacion.habilitado && accionPermitida,
             shape = FullShape,
             colors = ButtonDefaults.buttonColors(
                 disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,

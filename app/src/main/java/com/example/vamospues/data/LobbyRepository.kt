@@ -6,6 +6,7 @@ import com.example.vamospues.data.lobbies.AutoridadModeracionLocal
 import com.example.vamospues.data.lobbies.AutoridadModeracionPorRol
 import com.example.vamospues.data.lobbies.IdentidadLocal
 import com.example.vamospues.data.lobbies.LobbiesRepository
+import com.example.vamospues.data.lobbies.PublicacionPendiente
 import com.example.vamospues.data.lobbies.SolicitudCrearLobby
 import com.example.vamospues.data.local.VamosPuesDatabase
 import com.example.vamospues.data.local.lobby.LobbyConRelaciones
@@ -19,8 +20,10 @@ import com.example.vamospues.data.mappers.codigoAEstadoCuenta
 import com.example.vamospues.data.mappers.codigoAEstadoParticipacion
 import com.example.vamospues.data.mappers.codigoATipoAcceso
 import com.example.vamospues.data.mappers.codigoAVisibilidad
+import com.example.vamospues.data.mappers.codigoAEstadoLobby
 import com.example.vamospues.data.mappers.validarCoordenadas
 import com.example.vamospues.model.Categoria
+import com.example.vamospues.model.permiteTransicionLobby
 import com.example.vamospues.model.Lobby
 import com.example.vamospues.model.Usuario
 import com.example.vamospues.model.enums.EstadoCuenta
@@ -48,6 +51,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.withContext
 
 /**
@@ -72,6 +76,7 @@ class LobbyRepository(
 
     override fun observarCategorias(): Flow<Resultado<List<Categoria>>> =
         categoriaDao.observarTodas()
+            .onStart { categoriaDao.insertarTodasSiNoExisten(CATEGORIAS_INICIALES.map { it.aEntity() }) }
             .map<_, Resultado<List<Categoria>>> { lista ->
                 Resultado.Exito(lista.map { it.aDominio() })
             }
@@ -79,6 +84,26 @@ class LobbyRepository(
                 if (throwable is CancellationException) throw throwable
                 emit(Resultado.Error("No se pudieron cargar las categorías."))
             }
+
+    override fun observarPendientesRevision(): Flow<Resultado<List<PublicacionPendiente>>> =
+        identidadLocal.observarUsuarioActual().flatMapLatest { actor ->
+            if (actor == null || actor.estado != EstadoCuenta.ACTIVA || !autoridadModeracion.puedeRevisar(actor)) {
+                flowOf(Resultado.Error("No tienes autorización local para revisar lobbies."))
+            } else {
+                lobbyDao.observarTodosConRelaciones().map { relaciones ->
+                    Resultado.Exito(
+                        relaciones.asSequence()
+                            .map { it.lobby }
+                            .filter { it.estado == CodigosEstado.LOBBY_PENDIENTE_MODERACION }
+                            .map { PublicacionPendiente(it.id, it.titulo, it.descripcion) }
+                            .toList(),
+                    )
+                }
+            }
+        }.catch { throwable ->
+            if (throwable is CancellationException) throw throwable
+            emit(Resultado.Error("No se pudieron cargar las publicaciones pendientes."))
+        }
 
     fun observarLobbies(): Flow<Resultado<List<Lobby>>> =
         combine(
@@ -246,7 +271,7 @@ class LobbyRepository(
         }
     }
 
-    suspend fun actualizarLobby(
+    override suspend fun actualizarLobby(
         lobbyId: String,
         solicitud: SolicitudCrearLobby,
     ): Resultado<Unit> = withContext(ioDispatcher) {
@@ -333,7 +358,7 @@ class LobbyRepository(
         }
     }
 
-    suspend fun eliminarLobby(lobbyId: String): Resultado<Unit> = withContext(ioDispatcher) {
+    override suspend fun eliminarLobby(lobbyId: String): Resultado<Unit> = withContext(ioDispatcher) {
         val actor = identidadLocal.obtenerUsuarioActual()
             ?: return@withContext Resultado.Error("Debes seleccionar una identidad local válida.")
 
@@ -355,7 +380,7 @@ class LobbyRepository(
         }
     }
 
-    suspend fun revisarLobby(
+    override suspend fun revisarLobby(
         lobbyId: String,
         aprobar: Boolean,
     ): Resultado<EstadoLobby> = withContext(ioDispatcher) {
@@ -369,12 +394,14 @@ class LobbyRepository(
             database.withTransaction {
                 val actual = lobbyDao.obtenerPorId(lobbyId)
                     ?: return@withTransaction Resultado.Error("El lobby no existe.")
-                if (actual.estado != CodigosEstado.LOBBY_PENDIENTE_MODERACION) {
+                val nuevoEstado: EstadoLobby = if (aprobar) Activo() else Bloqueado()
+                if (actual.estado != CodigosEstado.LOBBY_PENDIENTE_MODERACION ||
+                    !permiteTransicionLobby(codigoAEstadoLobby(actual.estado), nuevoEstado)
+                ) {
                     return@withTransaction Resultado.Error(
                         "Solo los lobbies pendientes de moderación pueden revisarse.",
                     )
                 }
-                val nuevoEstado: EstadoLobby = if (aprobar) Activo() else Bloqueado()
                 lobbyDao.actualizarEstado(lobbyId, nuevoEstado.aCodigo())
                 Resultado.Exito(nuevoEstado)
             }
@@ -399,10 +426,10 @@ class LobbyRepository(
                 if (actual.organizadorId != actor.id) {
                     return@withTransaction Resultado.Error("Solo el organizador puede iniciar el lobby.")
                 }
-                if (actual.estado !in setOf(CodigosEstado.LOBBY_ACTIVO, CodigosEstado.LOBBY_LLENO)) {
+                val nuevo = EnProceso()
+                if (!permiteTransicionLobby(codigoAEstadoLobby(actual.estado), nuevo)) {
                     return@withTransaction Resultado.Error("El lobby no puede iniciarse desde su estado actual.")
                 }
-                val nuevo = EnProceso()
                 lobbyDao.actualizarEstado(lobbyId, nuevo.aCodigo())
                 Resultado.Exito(nuevo)
             }
@@ -424,10 +451,10 @@ class LobbyRepository(
                 if (actual.organizadorId != actor.id) {
                     return@withTransaction Resultado.Error("Solo el organizador puede finalizar el lobby.")
                 }
-                if (actual.estado != CodigosEstado.LOBBY_EN_PROCESO) {
+                val nuevo = Finalizado()
+                if (!permiteTransicionLobby(codigoAEstadoLobby(actual.estado), nuevo)) {
                     return@withTransaction Resultado.Error("Solo un lobby en proceso puede finalizarse.")
                 }
-                val nuevo = Finalizado()
                 lobbyDao.actualizarEstado(lobbyId, nuevo.aCodigo())
                 Resultado.Exito(nuevo)
             }
@@ -541,6 +568,12 @@ class LobbyRepository(
                 val ahoraEnZona = LocalDateTime.now(clock.withZone(zona))
                 if (fechaEvento.isBefore(ahoraEnZona)) {
                     return@withTransaction Resultado.Error("El evento del lobby ya pasó.")
+                }
+
+                val categoria = categoriaDao.obtenerPorId(lobby.categoriaId)
+                    ?: return@withTransaction Resultado.Error("La categoría del lobby no existe.")
+                if (categoria.requiereVerificacionEdad) {
+                    return@withTransaction Resultado.Error("Esta categoría requiere verificación de edad.")
                 }
 
                 val tipoAcceso = codigoATipoAcceso(lobby.tipoAcceso)
@@ -662,6 +695,16 @@ class LobbyRepository(
                 }
 
                 if (aprobar) {
+                    val zona = ZoneId.of(lobby.zonaId)
+                    val fechaEvento = LocalDateTime.parse(lobby.fechaHora, DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+                    if (fechaEvento.isBefore(LocalDateTime.now(clock.withZone(zona)))) {
+                        return@withTransaction Resultado.Error("El evento del lobby ya pasó.")
+                    }
+                    val categoria = categoriaDao.obtenerPorId(lobby.categoriaId)
+                        ?: return@withTransaction Resultado.Error("La categoría del lobby no existe.")
+                    if (categoria.requiereVerificacionEdad) {
+                        return@withTransaction Resultado.Error("Esta categoría requiere verificación de edad.")
+                    }
                     val participante = usuarioDao.obtenerPorId(participanteId)
                         ?: return@withTransaction Resultado.Error("El participante no existe.")
                     if (codigoAEstadoCuenta(participante.estado) != EstadoCuenta.ACTIVA) {

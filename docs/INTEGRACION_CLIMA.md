@@ -33,7 +33,7 @@ VamosPuesDependencias.obtener(context).weatherRepository // instancia compartida
 
 // ui/screens/detalle
 data class ConsultaClima(latitud: Double, longitud: Double, fechaHora: LocalDateTime, esPublica: Boolean,
-    zona: ZoneId = ZONA_PRONOSTICO) { companion object { fun desde(lobby: Lobby, zona: ZoneId = ZONA_PRONOSTICO) } }
+    zona: ZoneId = ZONA_PRONOSTICO) { companion object { fun desde(lobby: Lobby, zona: ZoneId = lobby.zona) } }
 class WeatherViewModel(repository: WeatherRepository, reloj: Clock = Clock.systemUTC()) : ViewModel() {
     val uiState: StateFlow<WeatherUiState>
     fun cargar(consulta: ConsultaClima?)   // idempotente para la misma consulta; cancela la anterior al cambiar
@@ -51,26 +51,11 @@ class WeatherViewModel(repository: WeatherRepository, reloj: Clock = Clock.syste
 clima: (@Composable () -> Unit)? = null
 ```
 
-## Conexión pendiente en P-13 (no hecha en esta rama)
+## Integración P-13
 
-`DetalleGraph` sigue el flujo de demostración y `DetalleUiState`/`DetalleLobbyUi` no tienen coordenadas ni
-fecha estructurada. No se extrae la fecha del `resumen` formateado. En P-13:
+`DetalleViewModel` expone el lobby autorizado de Room. `DetalleGraph` crea `ConsultaClima.desde(lobby)`, observa `WeatherViewModel` con el ciclo de vida de la pantalla y utiliza `WeatherSection` en el slot después de `UbicacionBlock`. El cambio de consulta, la pérdida de acceso y la salida de Detalle cancelan el trabajo anterior. Demo omite la consulta.
 
-1. Que `DetalleViewModel` exponga el `Lobby` persistido (o directamente `ConsultaClima.desde(lobby)`) a partir de
-   `LobbiesRepository.observarLobby(id)`, solo cuando el usuario actual está autorizado a ver ese lobby.
-2. En `DetalleGraph`:
-
-```kotlin
-val climaVm: WeatherViewModel = viewModel(factory = WeatherViewModel.Factory)
-val clima by climaVm.uiState.collectAsStateWithLifecycle()
-LaunchedEffect(consultaClima) { climaVm.cargar(consultaClima) } // null => tarjeta oculta
-DetalleLobbyScreen(
-    /* parámetros actuales */,
-    clima = { WeatherSection(state = clima, onReintentar = climaVm::reintentar) },
-)
-```
-
-3. En modo demo pasar `consultaClima = null` (o no pasar `clima`): no usar `FakeData` para pedir clima real.
+La zona del encuentro se conserva desde `LobbyEntity.zonaId` y se convierte a `America/La_Paz` antes de buscar la hora. El ViewModel descarta eventos cuya hora ya pasó, incluso el mismo día. Una respuesta vacía preserva la caché previa. La caché completa requiere 168 horas consecutivas y la selección de pronóstico requiere la hora exacta.
 
 ## Pruebas
 

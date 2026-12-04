@@ -7,6 +7,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.vamospues.ui.screens.perfil.IdentidadPruebaViewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.example.vamospues.Config
@@ -34,6 +43,59 @@ fun NavGraphBuilder.perfilGraph(onAdmin: () -> Unit) {
 
 @Composable
 private fun PerfilDestino(onAdmin: () -> Unit) {
+    if (!Config.MODO_DEMO) {
+        val vm: IdentidadPruebaViewModel = viewModel(factory = IdentidadPruebaViewModel.factory(LocalContext.current))
+        val perfil by vm.perfil.collectAsStateWithLifecycle()
+        val usuario = perfil?.usuario
+        val error by vm.error.collectAsStateWithLifecycle()
+        var mostrarInvitacion by rememberSaveable { mutableStateOf(false) }
+        var lobbyId by rememberSaveable { mutableStateOf("") }
+        var invitacion by rememberSaveable { mutableStateOf("") }
+        val gestion: @Composable () -> Unit = {
+            Text("Selecciona un perfil local de prueba para esta sesión.")
+            error?.let { Text(it) }
+            TextButton(onClick = { vm.seleccionar(1) }) { Text("Perfil de prueba 1") }
+            TextButton(onClick = { vm.seleccionar(2) }) { Text("Perfil de prueba 2") }
+            if (com.example.vamospues.BuildConfig.DEBUG) {
+                TextButton(onClick = { vm.seleccionar(3) }) { Text("Elegir revisor local de prueba") }
+                if (usuario?.id == com.example.vamospues.data.IdentidadesDePrueba.ID_REVISOR) {
+                    TextButton(onClick = onAdmin) { Text("Revisar publicaciones") }
+                }
+            }
+            TextButton(onClick = vm::salir) { Text("Quitar selección") }
+            if (usuario != null) TextButton(onClick = { mostrarInvitacion = true }) { Text("Usar invitación") }
+        }
+        val perfilActual = perfil
+        if (perfilActual == null) {
+            DestinoProvisional("Identidad local de prueba") { gestion() }
+        } else {
+            PerfilScreen(perfilActual, onReintentar = {}, mostrarMedallasDemo = false, gestionLocal = gestion)
+        }
+        if (mostrarInvitacion && usuario != null) {
+            AlertDialog(
+                onDismissRequest = { mostrarInvitacion = false },
+                title = { Text("Usar invitación") },
+                text = {
+                    Column {
+                        OutlinedTextField(lobbyId, { lobbyId = it }, label = { Text("ID del lobby") }, singleLine = true)
+                        OutlinedTextField(invitacion, { invitacion = it }, label = { Text("Código de invitación") }, singleLine = true)
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            vm.usarInvitacion(lobbyId.trim(), invitacion.trim())
+                            mostrarInvitacion = false
+                            invitacion = ""
+                        },
+                        enabled = lobbyId.isNotBlank() && invitacion.isNotBlank(),
+                    ) { Text("Enviar") }
+                },
+                dismissButton = { TextButton(onClick = { mostrarInvitacion = false }) { Text("Cancelar") } },
+            )
+        }
+        return
+    }
     var variante by rememberSaveable { mutableStateOf(VariantePerfil.ACTIVA) }
     var ultimoContenido by rememberSaveable { mutableStateOf(VariantePerfil.ACTIVA) }
     var reintentando by rememberSaveable { mutableStateOf(false) }

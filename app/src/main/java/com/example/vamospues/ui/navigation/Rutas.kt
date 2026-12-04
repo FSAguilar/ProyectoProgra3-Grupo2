@@ -14,7 +14,7 @@ object Rutas {
     const val ARG_ESTADO = "estado"
     const val DETALLE = "detalle/{$ARG_LOBBY_ID}"
     const val CHECKIN = "checkin/{$ARG_LOBBY_ID}"
-    const val MODERACION = "moderacion/{$ARG_ESTADO}"
+    const val MODERACION = "moderacion/{$ARG_LOBBY_ID}"
 
     fun detalle(lobbyId: String): String = "detalle/${Uri.encode(lobbyId)}"
 

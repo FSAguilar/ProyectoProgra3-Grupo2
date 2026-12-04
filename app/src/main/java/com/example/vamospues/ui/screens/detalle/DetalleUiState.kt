@@ -60,6 +60,8 @@ sealed interface DetalleUiState {
         val checkInDisponibleHoy: Boolean = true,
         val accionPermitida: Boolean = true,
         val motivoRestriccion: String? = null,
+        val lobbyPersistido: Lobby? = null,
+        val usuarioActualId: String? = null,
     ) : DetalleUiState
 }
 
@@ -135,6 +137,7 @@ fun validarElegibilidadAccion(
     val accion = accionPorDefecto(lobby, usuario)
     return when (accion) {
         AccionDetalle.UNIRME, AccionDetalle.SOLICITAR -> when {
+            lobby.categoria.requiereVerificacionEdad -> "Esta categoría requiere verificación de edad."
             participacion?.estado == EstadoParticipacion.RECHAZADA ->
                 "Tu solicitud para este lobby fue rechazada."
             lobby.fechaHora.toLocalDate().isBefore(fechaActual) ->

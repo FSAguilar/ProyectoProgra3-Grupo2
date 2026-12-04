@@ -267,6 +267,7 @@ internal object LobbyRehidratacionFactory {
             titulo = lobbyEntity.titulo,
             descripcion = lobbyEntity.descripcion,
             fechaHora = fechaEvento,
+            zona = zona,
             cupoMaximo = lobbyEntity.cupoMaximo,
             tipoAcceso = tipoAcceso,
             visibilidad = visibilidad,

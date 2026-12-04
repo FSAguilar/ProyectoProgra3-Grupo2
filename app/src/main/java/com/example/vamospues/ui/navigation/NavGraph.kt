@@ -111,7 +111,11 @@ fun NavGraph() {
                 chatGraph()
                 perfilGraph(onAdmin = { navController.navigate(Rutas.ADMIN) })
                 crearLobbyGraph(
-                    onModeracion = { navController.navigate(Rutas.moderacion(it)) },
+                    onModeracion = { argumento ->
+                        navController.navigate(Rutas.moderacion(argumento)) {
+                            if (!com.example.vamospues.Config.MODO_DEMO) popUpTo(Rutas.CREAR_LOBBY) { inclusive = true }
+                        }
+                    },
                     onVolver = { navController.navigateUp() },
                 )
                 moderacionGraph(
@@ -130,7 +134,7 @@ fun NavGraph() {
                     onCheckIn = { navController.navigate(Rutas.checkin(it)) },
                     onVolver = { navController.navigateUp() },
                 )
-                checkInGraph()
+                checkInGraph(onVolver = { navController.navigateUp() })
                 adminGraph()
             }
         }

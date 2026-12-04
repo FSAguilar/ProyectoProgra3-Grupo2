@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.vamospues.data.LobbyRepository
 import com.example.vamospues.data.VamosPuesDependencias
 import com.example.vamospues.data.lobbies.LobbiesRepository
 import com.example.vamospues.data.lobbies.SolicitudCrearLobby
@@ -17,7 +16,9 @@ import com.example.vamospues.model.enums.Visibilidad
 import com.example.vamospues.model.estado.EstadoLobby
 import com.example.vamospues.util.Resultado
 import java.time.Clock
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -37,7 +38,22 @@ enum class CampoCrearLobby {
     COORDENADAS,
 }
 
+data class BorradorCrearLobby(
+    val titulo: String = "",
+    val descripcion: String = "",
+    val categoriaSeleccionada: String = "",
+    val fechaDia: Long? = null,
+    val horaMinuto: Int? = null,
+    val cupos: Int = 10,
+    val esPrivado: Boolean = false,
+    val requiereAprobacion: Boolean = true,
+    val nombreLugar: String = "",
+    val direccion: String = "",
+    val referencia: String = "",
+)
+
 data class CrearLobbyUiState(
+    val borrador: BorradorCrearLobby = BorradorCrearLobby(),
     val categorias: List<Categoria> = emptyList(),
     val estaPublicando: Boolean = false,
     val erroresCampos: Map<CampoCrearLobby, String> = emptyMap(),
@@ -46,6 +62,7 @@ data class CrearLobbyUiState(
 )
 
 private data class EstadoLocalCreacion(
+    val borrador: BorradorCrearLobby = BorradorCrearLobby(),
     val estaPublicando: Boolean = false,
     val erroresCampos: Map<CampoCrearLobby, String> = emptyMap(),
     val errorGeneral: String? = null,
@@ -73,6 +90,7 @@ class CrearLobbyViewModel(
             local.errorGeneral
         }
         CrearLobbyUiState(
+            borrador = local.borrador,
             categorias = categorias,
             estaPublicando = local.estaPublicando,
             erroresCampos = local.erroresCampos,
@@ -101,18 +119,55 @@ class CrearLobbyViewModel(
         longitud: Double,
         zona: ZoneId = ZoneId.of(CodigosEstado.ZONA_BOLIVIA),
     ) {
-        if (estadoLocal.value.estaPublicando) return
+        publicar(SolicitudCrearLobby(titulo, descripcion, fechaHora, zona, cupoMaximo, tipoAcceso, visibilidad, categoriaId,
+            Ubicacion(latitud, longitud, nombreLugar, direccion, referencia), nivel))
+    }
+
+    fun editar(cambio: (BorradorCrearLobby) -> BorradorCrearLobby) {
+        estadoLocal.update { it.copy(borrador = cambio(it.borrador), errorGeneral = null) }
+    }
+
+    fun publicarBorrador(ubicacion: Ubicacion?) {
+        val borrador = estadoLocal.value.borrador
+        val fecha = borrador.fechaDia?.let(LocalDate::ofEpochDay)
+        val hora = borrador.horaMinuto?.let { LocalTime.of(it / 60, it % 60) }
+        if (fecha == null || hora == null) {
+            estadoLocal.update { it.copy(errorGeneral = "Selecciona la fecha y hora del encuentro.") }
+            return
+        }
+        if (ubicacion == null) {
+            estadoLocal.update { it.copy(errorGeneral = "Selecciona o confirma la ubicación.") }
+            return
+        }
+        publicar(
+            SolicitudCrearLobby(
+                titulo = borrador.titulo.trim(),
+                descripcion = borrador.descripcion.trim(),
+                fechaHora = LocalDateTime.of(fecha, hora),
+                cupoMaximo = borrador.cupos,
+                tipoAcceso = if (borrador.requiereAprobacion) TipoAcceso.CON_APROBACION else TipoAcceso.AUTOMATICO,
+                visibilidad = if (borrador.esPrivado) Visibilidad.PRIVADO else Visibilidad.PUBLICO,
+                categoriaId = borrador.categoriaSeleccionada,
+                ubicacion = Ubicacion(ubicacion.latitud, ubicacion.longitud, ubicacion.nombreLugar,
+                    ubicacion.direccion, borrador.referencia.trim()),
+                nivel = NivelHabilidad.PRINCIPIANTE,
+            ),
+        )
+    }
+
+    fun publicar(solicitud: SolicitudCrearLobby) {
+        if (estadoLocal.value.estaPublicando || estadoLocal.value.lobbyCreadoId != null) return
 
         val errores = validarCampos(
-            categoriaId = categoriaId,
-            titulo = titulo,
-            descripcion = descripcion,
-            fechaHora = fechaHora,
-            cupoMaximo = cupoMaximo,
-            nombreLugar = nombreLugar,
-            latitud = latitud,
-            longitud = longitud,
-            zona = zona,
+            categoriaId = solicitud.categoriaId,
+            titulo = solicitud.titulo,
+            descripcion = solicitud.descripcion,
+            fechaHora = solicitud.fechaHora,
+            cupoMaximo = solicitud.cupoMaximo,
+            nombreLugar = solicitud.ubicacion.nombreLugar,
+            latitud = solicitud.ubicacion.latitud,
+            longitud = solicitud.ubicacion.longitud,
+            zona = solicitud.zona,
         )
         if (errores.isNotEmpty()) {
             estadoLocal.update {
@@ -124,24 +179,7 @@ class CrearLobbyViewModel(
             return
         }
 
-        val solicitud = SolicitudCrearLobby(
-            titulo = titulo.trim(),
-            descripcion = descripcion.trim(),
-            fechaHora = fechaHora,
-            zona = zona,
-            cupoMaximo = cupoMaximo,
-            tipoAcceso = tipoAcceso,
-            visibilidad = visibilidad,
-            categoriaId = categoriaId.trim(),
-            ubicacion = Ubicacion(
-                latitud = latitud,
-                longitud = longitud,
-                nombreLugar = nombreLugar.trim(),
-                direccion = direccion.trim(),
-                referencia = referencia.trim(),
-            ),
-            nivel = nivel,
-        )
+
 
         estadoLocal.update {
             it.copy(
@@ -171,21 +209,15 @@ class CrearLobbyViewModel(
     }
 
     suspend fun revisarLobbyAutorizado(lobbyId: String, aprobar: Boolean): Resultado<EstadoLobby> {
-        val repo = repository as? LobbyRepository
-            ?: return Resultado.Error("La revisión local requiere LobbyRepository.")
-        return repo.revisarLobby(lobbyId, aprobar)
+        return repository.revisarLobby(lobbyId, aprobar)
     }
 
     suspend fun actualizarLobby(lobbyId: String, solicitud: SolicitudCrearLobby): Resultado<Unit> {
-        val repo = repository as? LobbyRepository
-            ?: return Resultado.Error("La actualización requiere LobbyRepository.")
-        return repo.actualizarLobby(lobbyId, solicitud)
+        return repository.actualizarLobby(lobbyId, solicitud)
     }
 
     suspend fun eliminarLobby(lobbyId: String): Resultado<Unit> {
-        val repo = repository as? LobbyRepository
-            ?: return Resultado.Error("La eliminación requiere LobbyRepository.")
-        return repo.eliminarLobby(lobbyId)
+        return repository.eliminarLobby(lobbyId)
     }
 
     fun consumirLobbyCreado() {

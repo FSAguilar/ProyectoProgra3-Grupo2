@@ -8,6 +8,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.vamospues.ui.screens.moderacion.RevisionLocalViewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.example.vamospues.Config
@@ -32,7 +38,13 @@ private enum class VarianteAdmin(val etiqueta: String) {
 }
 
 fun NavGraphBuilder.adminGraph() {
-    composable(Rutas.ADMIN) { AdminDestino() }
+    composable(Rutas.ADMIN) {
+        if (!com.example.vamospues.Config.MODO_DEMO) {
+            RevisionLocalDestino()
+            return@composable
+        }
+        AdminDestino()
+    }
 }
 
 @Composable
@@ -149,3 +161,20 @@ private fun AdminDestino() {
     )
 }
 
+
+@Composable
+private fun RevisionLocalDestino() {
+    val vm: RevisionLocalViewModel = viewModel(factory = RevisionLocalViewModel.factory(LocalContext.current))
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val mensaje by vm.mensaje.collectAsStateWithLifecycle()
+    DestinoProvisional("Revisión local de prueba") {
+        Text(state.aviso)
+        mensaje?.let { Text(it) }
+        state.pendientes.forEach { lobby ->
+            Text(lobby.titulo)
+            Text(lobby.descripcion)
+            TextButton(onClick = { vm.revisar(lobby.id, true) }) { Text("Aprobar") }
+            TextButton(onClick = { vm.revisar(lobby.id, false) }) { Text("Rechazar") }
+        }
+    }
+}

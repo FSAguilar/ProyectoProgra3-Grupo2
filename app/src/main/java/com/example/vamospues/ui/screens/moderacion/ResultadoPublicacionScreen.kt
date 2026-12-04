@@ -98,6 +98,9 @@ fun ResultadoPublicacionScreen(
     onEditarLobby: (String) -> Unit,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
+    lobbyId: String = LobbyDemoId,
+    tituloLobby: String? = null,
+    resumenLobby: String? = null,
 ) {
     var resultado by rememberSaveable(estadoInicial) {
         mutableStateOf(
@@ -107,11 +110,13 @@ fun ResultadoPublicacionScreen(
     }
     val onAccion: () -> Unit = when (resultado) {
         ResultadoModeracion.EnRevision -> onVolverExplorar
-        ResultadoModeracion.Publicado -> { { onVerLobby(LobbyDemoId) } }
-        ResultadoModeracion.Rechazado -> { { onEditarLobby(LobbyDemoId) } }
+        ResultadoModeracion.Publicado -> { { onVerLobby(lobbyId) } }
+        ResultadoModeracion.Rechazado -> { { onEditarLobby(lobbyId) } }
     }
     VistaResultadoPublicacion(
         resultado = resultado,
+        tituloLobby = tituloLobby,
+        resumenLobby = resumenLobby,
         onAccion = onAccion,
         onBackClick = onBackClick,
         modifier = modifier,
@@ -137,6 +142,8 @@ private fun VistaResultadoPublicacion(
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
     selectorDemo: @Composable () -> Unit = {},
+    tituloLobby: String? = null,
+    resumenLobby: String? = null,
 ) {
     val colores = MaterialTheme.colorScheme
     val colorEstado = when (resultado) {
@@ -195,8 +202,8 @@ private fun VistaResultadoPublicacion(
                         modifier = Modifier.padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(TituloLobby, style = MaterialTheme.typography.titleMedium)
-                        Text(DetallesLobby, style = MaterialTheme.typography.bodyMedium)
+                        Text(tituloLobby ?: TituloLobby, style = MaterialTheme.typography.titleMedium)
+                        Text(resumenLobby ?: DetallesLobby, style = MaterialTheme.typography.bodyMedium)
                         Text(resultado.resumen, style = MaterialTheme.typography.labelSmall)
                     }
                 }

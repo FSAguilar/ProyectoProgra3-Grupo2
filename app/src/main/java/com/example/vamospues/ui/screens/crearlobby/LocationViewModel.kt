@@ -1,17 +1,15 @@
 package com.example.vamospues.ui.screens.crearlobby
 
-import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.vamospues.data.LocationQuery
+import com.example.vamospues.data.VamosPuesDependencias
 import com.example.vamospues.data.LocationRepository
 import com.example.vamospues.data.LocationSearchType
-import com.example.vamospues.data.local.location.LocationDatabase
 import com.example.vamospues.data.mappers.coordenadasValidas
-import com.example.vamospues.data.remote.location.LocationRemoteDataSource
 import com.example.vamospues.model.LocationSearchResult
 import com.example.vamospues.model.Ubicacion
 import com.example.vamospues.util.Resultado
@@ -138,20 +136,8 @@ class LocationViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val aplicacion = checkNotNull(this[APPLICATION_KEY])
-                LocationViewModel(RepositorioDeUbicaciones.obtener(aplicacion))
+                LocationViewModel(VamosPuesDependencias.obtener(aplicacion).locationRepository)
             }
         }
-    }
-}
-
-private object RepositorioDeUbicaciones {
-    @Volatile
-    private var instancia: LocationRepository? = null
-
-    fun obtener(context: Context): LocationRepository = instancia ?: synchronized(this) {
-        instancia ?: LocationRepository(
-            LocationDatabase.obtener(context.applicationContext).locationCacheDao(),
-            LocationRemoteDataSource.crear(),
-        ).also { instancia = it }
     }
 }
