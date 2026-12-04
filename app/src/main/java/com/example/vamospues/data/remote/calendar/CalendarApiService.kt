@@ -9,5 +9,5 @@ interface CalendarApiService {
         @Query("api_key") apiKey: String,
         @Query("country") country: String,
         @Query("year") year: Int,
-    ): CalendarResponseDto
+    ): CalendarResponseDto?
 }

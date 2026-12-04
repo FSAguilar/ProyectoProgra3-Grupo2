@@ -1,8 +1,10 @@
 package com.example.vamospues.data
 
 import android.content.Context
+import com.example.vamospues.data.local.calendar.CalendarDatabase
 import com.example.vamospues.data.local.lobby.IdentidadLocalDao
 import com.example.vamospues.data.local.VamosPuesDatabase
+import com.example.vamospues.data.remote.calendar.CalendarRemoteDataSource
 import com.example.vamospues.data.remote.qr.QrRemoteDataSource
 import java.io.File
 
@@ -23,6 +25,13 @@ class VamosPuesDependencias private constructor(appContext: Context) {
         remoteDataSource = QrRemoteDataSource.crear(),
         cacheDir = File(appContext.cacheDir, "qr_demo"),
     )
+
+    val calendarRepository: CalendarRepository by lazy {
+        CalendarRepository(
+            dao = CalendarDatabase.getInstance(appContext).holidayDao(),
+            remote = CalendarRemoteDataSource.crear(),
+        )
+    }
 
     companion object {
         @Volatile

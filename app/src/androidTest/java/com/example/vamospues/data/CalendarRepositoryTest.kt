@@ -13,6 +13,10 @@ import com.example.vamospues.data.remote.calendar.CalendarMetaDto
 import com.example.vamospues.data.remote.calendar.CalendarRemoteDataSource
 import com.example.vamospues.data.remote.calendar.CalendarResponseBodyDto
 import com.example.vamospues.data.remote.calendar.CalendarResponseDto
+import com.example.vamospues.util.Resultado
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -23,6 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.IOException
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -56,7 +61,7 @@ class CalendarRepositoryTest {
 
         assertTrue(result is com.example.vamospues.util.Resultado.Exito)
         assertEquals(1, api.calls)
-        assertEquals(1, repository.observarFeriadosPorFecha("BO", java.time.LocalDate.of(2026, 1, 1)).first().size)
+        assertEquals(1, (repository.observarFeriadosPorFecha("BO", java.time.LocalDate.of(2026, 1, 1)).first() as Resultado.Exito).datos.feriados.size)
     }
 
     @Test
@@ -67,7 +72,7 @@ class CalendarRepositoryTest {
         repository.actualizarFeriados("BO", 2026, forceRefresh = true)
 
         assertEquals(2, api.calls)
-        assertEquals("Feriado actualizado", repository.observarFeriados("BO", 2026).first().single().nombre)
+        assertEquals("Feriado actualizado", cache().feriados.single().nombre)
     }
 
     @Test
@@ -78,12 +83,79 @@ class CalendarRepositoryTest {
         val result = repository.actualizarFeriados("BO", 2026, forceRefresh = true)
 
         assertTrue(result is com.example.vamospues.util.Resultado.Error)
-        assertEquals("Año Nuevo", repository.observarFeriados("BO", 2026).first().single().nombre)
+        assertEquals("Año Nuevo", cache().feriados.single().nombre)
     }
+
+    @Test
+    fun distingueConsultaNuevaDeUnaConsultaVaciaYVigente() = runBlocking {
+        assertEquals(null, cache().cachedAt)
+        api.response = CalendarResponseDto(CalendarMetaDto(200, null, null), CalendarResponseBodyDto(emptyList()))
+        assertEquals(Resultado.Exito(emptyList<Nothing>()), repository.actualizarFeriados("BO", 2026))
+        assertTrue(cache().feriados.isEmpty())
+        assertTrue(cache().esVigente(1_000L))
+        repository.actualizarFeriados("bo", 2026)
+        assertEquals(1, api.calls)
+    }
+
+    @Test
+    fun conservaCacheVencidaAntesDeTreintaDiasYLaPurgaEnElLimite() = runBlocking {
+        assertTrue(repository.actualizarFeriados("BO", 2026) is Resultado.Exito)
+        api.failure = true
+        val baseClock = Clock.fixed(Instant.ofEpochMilli(1_000L), ZoneOffset.UTC)
+        val remoto = CalendarRemoteDataSource(api, "test-key")
+        val dao = database.holidayDao()
+        val desactualizado = CalendarRepository(dao, remoto, Clock.offset(baseClock, Duration.ofDays(7)))
+        assertTrue(desactualizado.actualizarFeriados("BO", 2026) is Resultado.Error)
+        val conservado = (desactualizado.observarFeriados("BO", 2026).first() as Resultado.Exito).datos
+        assertEquals("Año Nuevo", conservado.feriados.single().nombre)
+        assertTrue(!conservado.esVigente(1_000L + Duration.ofDays(7).toMillis()))
+
+        val caducado = CalendarRepository(dao, remoto, Clock.offset(baseClock, Duration.ofDays(30)))
+        assertTrue(caducado.actualizarFeriados("BO", 2026) is Resultado.Error)
+        assertEquals(null, dao.obtenerEstado("BO", 2026))
+        assertTrue(dao.obtenerFeriados("BO", 2026).isEmpty())
+    }
+
+    @Test
+    fun comparteActualizacionesConcurrentesPorPaisYAnioInclusoAnteFallo() = runBlocking {
+        val liberar = CompletableDeferred<Unit>()
+        val recibida = CompletableDeferred<Unit>()
+        api.gate = liberar
+        api.started = recibida
+        api.failure = true
+
+        val primera = async { repository.actualizarFeriados("BO", 2026) }
+        recibida.await()
+        val segunda = async(start = CoroutineStart.UNDISPATCHED) {
+            repository.actualizarFeriados(" bo ", 2026, forceRefresh = true)
+        }
+        liberar.complete(Unit)
+
+        val resultado = primera.await()
+        assertTrue(resultado is Resultado.Error)
+        assertEquals(resultado, segunda.await())
+        assertEquals(1, api.calls)
+    }
+
+    @Test
+    fun errorDeRoomRevierteElCambioYSeDistingueDelRemoto() = runBlocking {
+        assertTrue(repository.actualizarFeriados("BO", 2026) is Resultado.Exito)
+        database.openHelper.writableDatabase.execSQL(
+            "CREATE TRIGGER rechazar_feriado BEFORE INSERT ON holidays BEGIN SELECT RAISE(ABORT, 'Fallo'); END",
+        )
+        api.response = response("Nuevo")
+        val error = repository.actualizarFeriados("BO", 2026, forceRefresh = true)
+        assertTrue(error is Resultado.Error && repository.esErrorLocal(error))
+        assertEquals("Año Nuevo", cache().feriados.single().nombre)
+    }
+
+    private suspend fun cache() = (repository.observarFeriados("BO", 2026).first() as Resultado.Exito).datos
 
     private class FakeCalendarApi : CalendarApiService {
         var calls = 0
         var failure = false
+        var gate: CompletableDeferred<Unit>? = null
+        var started: CompletableDeferred<Unit>? = null
         var response = response("Año Nuevo")
 
         override suspend fun obtenerFeriados(
@@ -92,6 +164,8 @@ class CalendarRepositoryTest {
             year: Int,
         ): CalendarResponseDto {
             calls++
+            started?.complete(Unit)
+            gate?.await()
             if (failure) throw IOException("offline")
             return response
         }
