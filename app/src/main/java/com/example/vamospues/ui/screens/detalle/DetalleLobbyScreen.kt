@@ -139,6 +139,8 @@ fun DetalleLobbyScreen(
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     selectorDemo: (@Composable () -> Unit)? = null,
+    /** Slot opcional debajo de UbicacionBlock; P-13 lo llena con `WeatherSection`. */
+    clima: (@Composable () -> Unit)? = null,
 ) {
     val colores = MaterialTheme.colorScheme
     Scaffold(
@@ -195,14 +197,19 @@ fun DetalleLobbyScreen(
             when (state) {
                 DetalleUiState.Cargando -> DetalleCargando()
                 is DetalleUiState.Error -> DetalleError(state.noEncontrado, onReintentar, onVolver)
-                is DetalleUiState.Contenido -> DetalleContenido(state.lobby, state.accion, onComoLlegar)
+                is DetalleUiState.Contenido -> DetalleContenido(state.lobby, state.accion, onComoLlegar, clima)
             }
         }
     }
 }
 
 @Composable
-private fun DetalleContenido(lobby: DetalleLobbyUi, accion: AccionDetalle, onComoLlegar: () -> Unit) {
+private fun DetalleContenido(
+    lobby: DetalleLobbyUi,
+    accion: AccionDetalle,
+    onComoLlegar: () -> Unit,
+    clima: (@Composable () -> Unit)? = null,
+) {
     val presentacion = presentacion(lobby, accion)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -256,6 +263,9 @@ private fun DetalleContenido(lobby: DetalleLobbyUi, accion: AccionDetalle, onCom
                 referencia = lobby.referencia,
                 onComoLlegarClick = onComoLlegar,
             )
+        }
+        if (clima != null) {
+            item { clima() }
         }
         item {
             Text(
@@ -538,7 +548,11 @@ private val lobbyMuestra = DetalleLobbyUi(
 private val lobbyLleno = lobbyMuestra.copy(confirmados = 10)
 
 @Composable
-private fun PreviewDetalle(state: DetalleUiState, menuAbierto: Boolean = false) {
+private fun PreviewDetalle(
+    state: DetalleUiState,
+    menuAbierto: Boolean = false,
+    clima: (@Composable () -> Unit)? = null,
+) {
     MyApplicationTheme {
         AuroraBackground(Modifier.fillMaxSize()) {
             DetalleLobbyScreen(
@@ -550,10 +564,24 @@ private fun PreviewDetalle(state: DetalleUiState, menuAbierto: Boolean = false) 
                 onComoLlegar = {},
                 onAccion = {},
                 onReintentar = {},
+                clima = clima,
             )
         }
     }
 }
+
+@Preview(name = "Unirme con clima · Claro", widthDp = 360, heightDp = 1000)
+@Preview(name = "Unirme con clima · Oscuro", widthDp = 360, heightDp = 1000, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun DetalleConClimaPreview() = PreviewDetalle(
+    DetalleUiState.Contenido(lobbyMuestra, AccionDetalle.UNIRME),
+    clima = {
+        WeatherSection(
+            state = WeatherUiState.ConPronostico(pronosticoPreview, actualizadoEnMillis = 0L, desactualizado = false),
+            onReintentar = {},
+        )
+    },
+)
 
 @Preview(name = "Unirme · Claro", widthDp = 360, heightDp = 760)
 @Preview(name = "Unirme · Oscuro", widthDp = 360, heightDp = 760, uiMode = Configuration.UI_MODE_NIGHT_YES)
