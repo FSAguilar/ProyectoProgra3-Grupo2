@@ -5,7 +5,9 @@ import com.example.vamospues.data.local.calendar.CalendarDatabase
 import com.example.vamospues.data.local.lobby.IdentidadLocalDao
 import com.example.vamospues.data.local.VamosPuesDatabase
 import com.example.vamospues.data.remote.calendar.CalendarRemoteDataSource
+import com.example.vamospues.data.local.weather.WeatherDatabase
 import com.example.vamospues.data.remote.qr.QrRemoteDataSource
+import com.example.vamospues.data.remote.weather.WeatherRemoteDataSource
 import java.io.File
 
 /**
@@ -30,6 +32,13 @@ class VamosPuesDependencias private constructor(appContext: Context) {
         CalendarRepository(
             dao = CalendarDatabase.getInstance(appContext).holidayDao(),
             remote = CalendarRemoteDataSource.crear(),
+        )
+    }
+
+    val weatherRepository: WeatherRepository by lazy {
+        WeatherRepository(
+            dao = WeatherDatabase.obtener(appContext).weatherCacheDao(),
+            remote = WeatherRemoteDataSource.crear(),
         )
     }
 
