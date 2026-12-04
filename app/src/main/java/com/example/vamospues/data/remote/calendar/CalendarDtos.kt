@@ -14,7 +14,7 @@ data class CalendarMetaDto(
 )
 
 data class CalendarResponseBodyDto(
-    @SerializedName("holidays") val holidays: List<CalendarHolidayDto>?,
+    @SerializedName("holidays") val holidays: List<CalendarHolidayDto?>?,
 )
 
 data class CalendarHolidayDto(
@@ -22,7 +22,7 @@ data class CalendarHolidayDto(
     @SerializedName("description") val description: String?,
     @SerializedName("country") val country: CalendarCountryDto?,
     @SerializedName("date") val date: CalendarDateDto?,
-    @SerializedName("type") val type: List<String>?,
+    @SerializedName("type") val type: List<String?>?,
     @SerializedName("primary_type") val primaryType: String?,
 )
 
