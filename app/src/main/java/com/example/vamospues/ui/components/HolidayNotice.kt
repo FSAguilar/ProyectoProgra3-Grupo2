@@ -22,8 +22,6 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.vamospues.model.Feriado
-import com.example.vamospues.ui.screens.crearlobby.CalendarUiState
-import com.example.vamospues.ui.screens.crearlobby.EstadoCacheCalendario
 import com.example.vamospues.ui.theme.MyApplicationTheme
 import java.time.LocalDate
 
@@ -36,12 +34,16 @@ private const val UrlCalendarific = "https://calendarific.com/"
 
 @Composable
 fun HolidayNotice(
-    state: CalendarUiState,
-    onReintentar: () -> Unit,
+    fecha: LocalDate?,
+    feriados: List<Feriado>,
+    cargando: Boolean = false,
+    mensaje: String? = null,
+    cacheDesactualizada: Boolean = false,
+    mostrandoCache: Boolean = false,
+    onReintentar: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val mensaje = state.errorLocal ?: state.avisoRemoto
-    if (state.fechaSeleccionada == null || (state.feriados.isEmpty() && !state.cargando && mensaje == null)) return
+    if (fecha == null || (feriados.isEmpty() && !cargando && mensaje == null)) return
 
     val colores = MaterialTheme.colorScheme
     val tipografia = MaterialTheme.typography
@@ -51,11 +53,11 @@ fun HolidayNotice(
         color = colores.surfaceContainer,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (state.cargando) {
+            if (cargando) {
                 Text(Consultando, style = tipografia.labelMedium)
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            state.feriados.forEach { feriado ->
+            feriados.forEach { feriado ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(feriado.nombre, style = tipografia.titleSmall)
                     feriado.descripcion?.takeIf(String::isNotBlank)?.let {
@@ -66,12 +68,11 @@ fun HolidayNotice(
                     }
                 }
             }
-            when (state.estadoCache) {
-                EstadoCacheCalendario.VIGENTE -> if (state.cargando || mensaje != null) {
-                    Text(Guardados, style = tipografia.bodySmall)
-                }
-                EstadoCacheCalendario.DESACTUALIZADA -> Text(Desactualizados, style = tipografia.bodySmall)
-                EstadoCacheCalendario.SIN_CONSULTA -> Unit
+            if (mostrandoCache && (cargando || mensaje != null)) {
+                Text(Guardados, style = tipografia.bodySmall)
+            }
+            if (cacheDesactualizada) {
+                Text(Desactualizados, style = tipografia.bodySmall)
             }
             if (mensaje != null) {
                 Text(mensaje, style = tipografia.bodySmall, color = colores.onSurfaceVariant)
@@ -79,7 +80,7 @@ fun HolidayNotice(
                     Text(Reintentar)
                 }
             }
-            if (state.feriados.isNotEmpty()) {
+            if (feriados.isNotEmpty()) {
                 Text(
                     text = buildAnnotatedString {
                         val estilo = SpanStyle(color = colores.primary, textDecoration = TextDecoration.Underline)
@@ -106,7 +107,8 @@ private val feriadoDemo = Feriado(
 private fun HolidayNoticePreview() {
     MyApplicationTheme {
         HolidayNotice(
-            CalendarUiState(fechaSeleccionada = fechaDemo, feriados = listOf(feriadoDemo)),
+            fecha = fechaDemo,
+            feriados = listOf(feriadoDemo),
             onReintentar = {},
         )
     }
@@ -116,7 +118,7 @@ private fun HolidayNoticePreview() {
 @Composable
 private fun HolidayNoticeCargandoPreview() {
     MyApplicationTheme {
-        HolidayNotice(CalendarUiState(fechaSeleccionada = fechaDemo, cargando = true), onReintentar = {})
+        HolidayNotice(fecha = fechaDemo, feriados = emptyList(), cargando = true)
     }
 }
 
@@ -125,12 +127,10 @@ private fun HolidayNoticeCargandoPreview() {
 private fun HolidayNoticeCachePreview() {
     MyApplicationTheme {
         HolidayNotice(
-            CalendarUiState(
-                fechaSeleccionada = fechaDemo,
-                feriados = listOf(feriadoDemo),
-                estadoCache = EstadoCacheCalendario.DESACTUALIZADA,
-                avisoRemoto = "No se pudo conectar con Calendarific",
-            ),
+            fecha = fechaDemo,
+            feriados = listOf(feriadoDemo),
+            cacheDesactualizada = true,
+            mensaje = "No se pudo conectar con Calendarific",
             onReintentar = {},
         )
     }
@@ -141,7 +141,9 @@ private fun HolidayNoticeCachePreview() {
 private fun HolidayNoticeErrorPreview() {
     MyApplicationTheme {
         HolidayNotice(
-            CalendarUiState(fechaSeleccionada = fechaDemo, errorLocal = "No se pudo acceder a los feriados guardados."),
+            fecha = fechaDemo,
+            feriados = emptyList(),
+            mensaje = "No se pudo acceder a los feriados guardados.",
             onReintentar = {},
         )
     }
