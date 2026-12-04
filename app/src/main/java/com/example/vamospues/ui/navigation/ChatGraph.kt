@@ -32,7 +32,13 @@ private const val ConfirmadosDemoBloqueado = 4
 private const val DemoraReintentoMs = 850L
 
 fun NavGraphBuilder.chatGraph() {
-    composable(Rutas.CHAT) { ChatDestino() }
+    composable(Rutas.CHAT) {
+        if (!com.example.vamospues.Config.MODO_DEMO) {
+            DestinoProvisional("Chat aún no disponible")
+            return@composable
+        }
+        ChatDestino()
+    }
 }
 
 @Composable

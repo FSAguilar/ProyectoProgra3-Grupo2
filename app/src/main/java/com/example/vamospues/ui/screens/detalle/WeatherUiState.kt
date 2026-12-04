@@ -25,7 +25,7 @@ data class ConsultaClima(
         get() = fechaHora.atZone(zona).withZoneSameInstant(ZONA_PRONOSTICO).toLocalDateTime()
 
     companion object {
-        fun desde(lobby: Lobby, zona: ZoneId = ZONA_PRONOSTICO): ConsultaClima = ConsultaClima(
+        fun desde(lobby: Lobby, zona: ZoneId = lobby.zona): ConsultaClima = ConsultaClima(
             latitud = lobby.ubicacion.latitud,
             longitud = lobby.ubicacion.longitud,
             fechaHora = lobby.fechaHora,

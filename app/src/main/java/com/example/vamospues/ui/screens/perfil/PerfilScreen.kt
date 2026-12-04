@@ -74,6 +74,8 @@ fun PerfilScreen(
     onAdmin: (() -> Unit)? = null,
     selectorDemo: (@Composable () -> Unit)? = null,
     onVolver: (() -> Unit)? = null,
+    mostrarMedallasDemo: Boolean = true,
+    gestionLocal: (@Composable () -> Unit)? = null,
 ) {
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val accionVolver: () -> Unit = onVolver ?: { backDispatcher?.onBackPressed() }
@@ -90,7 +92,7 @@ fun PerfilScreen(
         Column(Modifier.fillMaxSize().padding(padding)) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (state) {
-                    is PerfilUiState.Contenido -> ContenidoPerfil(state, onAdmin)
+                    is PerfilUiState.Contenido -> ContenidoPerfil(state, onAdmin, mostrarMedallasDemo, gestionLocal)
                     PerfilUiState.Cargando -> PerfilCargando()
                     PerfilUiState.Error -> PerfilError(onReintentar)
                 }
@@ -101,7 +103,12 @@ fun PerfilScreen(
 }
 
 @Composable
-private fun ContenidoPerfil(state: PerfilUiState.Contenido, onAdmin: (() -> Unit)?) {
+private fun ContenidoPerfil(
+    state: PerfilUiState.Contenido,
+    onAdmin: (() -> Unit)?,
+    mostrarMedallasDemo: Boolean,
+    gestionLocal: (@Composable () -> Unit)?,
+) {
     val colores = MaterialTheme.colorScheme
     val extras = MaterialTheme.honeyMistColors
 
@@ -115,26 +122,29 @@ private fun ContenidoPerfil(state: PerfilUiState.Contenido, onAdmin: (() -> Unit
             TarjetaKarma(state.usuario.reputacionKarma)
             Spacer(Modifier.height(12.dp))
             EstadoDeCuenta(state.estadoCuenta)
-            Spacer(Modifier.height(20.dp))
-            Text(
-                text = "Medallas",
-                style = MaterialTheme.typography.titleMedium,
-                color = colores.onSurface,
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Medalla(
-                    etiqueta = "Asistente\npuntual",
-                    fondo = colores.secondaryContainer,
-                    contenido = colores.onSecondaryContainer,
-                    modifier = Modifier.weight(1f),
+            gestionLocal?.invoke()
+            if (mostrarMedallasDemo) {
+                Spacer(Modifier.height(20.dp))
+                Text(
+                    text = "Medallas",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colores.onSurface,
                 )
-                Medalla(
-                    etiqueta = "Organizador\nconfiable",
-                    fondo = extras.accentBlue,
-                    contenido = extras.onAccentBlue,
-                    modifier = Modifier.weight(1f),
-                )
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Medalla(
+                        etiqueta = "Asistente\npuntual",
+                        fondo = colores.secondaryContainer,
+                        contenido = colores.onSecondaryContainer,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Medalla(
+                        etiqueta = "Organizador\nconfiable",
+                        fondo = extras.accentBlue,
+                        contenido = extras.onAccentBlue,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
             Spacer(Modifier.height(20.dp))
             Text(

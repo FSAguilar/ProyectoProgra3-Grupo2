@@ -407,6 +407,51 @@ class LobbyRepositoryTest {
     }
 
     @Test
+    fun laColaPrivadaRequiereAutorizacionYNoExponeLaUbicacion(): Unit = runBlocking {
+        identidad.seleccionarUsuario("org-1")
+        val solicitud = solicitudBase("Publicación privada", visibilidad = Visibilidad.PRIVADO)
+        val id = (repository.crearLobby(solicitud) as Resultado.Exito).datos
+        assertTrue(repository.observarPendientesRevision().first() is Resultado.Error)
+
+        identidad.seleccionarUsuario("admin")
+        val pendiente = (repository.observarPendientesRevision().first() as Resultado.Exito).datos.single()
+        assertEquals(id, pendiente.id)
+        assertEquals(solicitud.titulo, pendiente.titulo)
+        assertNull((repository.obtenerLobby(id) as Resultado.Exito).datos)
+        assertTrue(repository.revisarLobby(id, aprobar = true) is Resultado.Exito)
+        assertTrue(repository.revisarLobby(id, aprobar = false) is Resultado.Error)
+    }
+
+    @Test
+    fun categoriaConVerificacionDeEdadImpideInscribirse(): Unit = runBlocking {
+        repository.sembrarCategoriasIniciales(
+            listOf(com.example.vamospues.model.Categoria("restringida", "Restringida", true)),
+        )
+        identidad.seleccionarUsuario("org-1")
+        val solicitud = solicitudBase().copy(categoriaId = "restringida")
+        val id = (repository.crearLobby(solicitud) as Resultado.Exito).datos
+        identidad.seleccionarUsuario("admin")
+        assertTrue(repository.revisarLobby(id, aprobar = true) is Resultado.Exito)
+
+        identidad.seleccionarUsuario("user-1")
+        assertEquals(
+            Resultado.Error("Esta categoría requiere verificación de edad."),
+            repository.participar(id),
+        )
+        assertTrue((repository.obtenerLobby(id) as Resultado.Exito).datos!!.participaciones.isEmpty())
+    }
+
+    @Test
+    fun rehidrataLaZonaPersistidaDelEncuentro(): Unit = runBlocking {
+        identidad.seleccionarUsuario("org-1")
+        val solicitud = solicitudBase("Zona del encuentro").copy(zona = java.time.ZoneOffset.UTC)
+        val id = (repository.crearLobby(solicitud) as Resultado.Exito).datos
+        val lobby = (repository.obtenerLobby(id) as Resultado.Exito).datos!!
+        assertEquals(solicitud.zona, lobby.zona)
+        assertEquals(solicitud.fechaHora, lobby.fechaHora)
+    }
+
+    @Test
     fun usuarioSuspendidoNoPuedeCrearNiParticipar(): Unit = runBlocking {
         identidad.seleccionarUsuario("org-1")
         val id = (repository.crearLobby(solicitudBase("Cuenta")) as Resultado.Exito).datos

@@ -6,6 +6,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.vamospues.ui.screens.mislobbies.MisLobbiesViewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.example.vamospues.Config
@@ -32,6 +36,13 @@ fun NavGraphBuilder.misLobbiesGraph(
 
 @Composable
 private fun MisLobbiesDestino(onDetalle: (String) -> Unit, onExplorar: () -> Unit) {
+    if (!Config.MODO_DEMO) {
+        val vm: MisLobbiesViewModel = viewModel(factory = MisLobbiesViewModel.factory(LocalContext.current))
+        val state by vm.uiState.collectAsStateWithLifecycle()
+        val tab by vm.tab.collectAsStateWithLifecycle()
+        MisLobbiesScreen(state, tab, vm::seleccionarTab, onDetalle, onExplorar, vm::reintentar)
+        return
+    }
     val contenido = remember { misLobbiesDe(FakeData.usuarioActual, FakeData.lobbies) }
     var tab by rememberSaveable { mutableStateOf(MisLobbiesTab.CREADOS) }
     var variante by rememberSaveable { mutableStateOf(VarianteMisLobbies.CONTENIDO) }

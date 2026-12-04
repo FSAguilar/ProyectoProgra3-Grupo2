@@ -189,14 +189,17 @@ class WeatherRepository(
             is Resultado.Error -> remoto
             is Resultado.Exito -> {
                 val cachedAt = reloj.millis()
-                val horas = remoto.datos
+                val horas = remoto.datos.sortedBy { it.fechaHora }
+                if (horas.isEmpty()) return Resultado.Error("Open-Meteo no devolvió horas de pronóstico.")
                 dao.reemplazarPronosticos(
                     WeatherCacheStateEntity(
                         locationKey = coordenadas.clave,
                         latitude = coordenadas.latitud,
                         longitude = coordenadas.longitud,
                         cachedAt = cachedAt,
-                        fullySynced = horas.size == HORAS_COMPLETAS,
+                        fullySynced = horas.size == HORAS_COMPLETAS && horas.zipWithNext().all { (anterior, siguiente) ->
+                            anterior.fechaHora.plusHours(1) == siguiente.fechaHora
+                        },
                         horizonStart = horas.firstOrNull()?.fechaHora?.toString(),
                         horizonEnd = horas.lastOrNull()?.fechaHora?.toString(),
                         timezone = ZONA_PRONOSTICO.id,

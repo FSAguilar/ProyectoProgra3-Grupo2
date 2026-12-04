@@ -1,6 +1,6 @@
 # Contratos de integración de VamosPues
 
-P-00 · Base inspeccionada `5ff02d5`. Las firmas de infraestructura ya existen. Las firmas de integración y la asignación A/B/C/D quedan propuestas para que el equipo las ratifique antes de tocar archivos compartidos.
+Referencia histórica P-00 · Base inspeccionada `5ff02d5`. Las firmas de infraestructura ya existen. Las firmas de integración y la asignación A/B/C/D quedan propuestas para que el equipo las ratifique antes de tocar archivos compartidos.
 
 ## Configuración disponible
 
@@ -35,7 +35,7 @@ Tras COR-01, se han unificado contratos duplicados y reorganizado la estructura 
 
 ## Dominio y persistencia principal
 
-Los IDs son `String` opacos y estables. Usar UUID para filas propias nuevas. Navegar con `Rutas.detalle(lobbyId: String): String` y `Rutas.checkin(lobbyId: String): String` para codificar una sola vez. Leer `Rutas.ARG_LOBBY_ID` y resolver en el repositorio. Hoy `Rutas.moderacion(estado: String): String` describe una variante, sin identificar un lobby. B coordinará una ruta con ID para la publicación real antes de conectar ese flujo, preservando la ruta demo.
+Los IDs son `String` opacos y estables. Usar UUID para filas propias nuevas. Navegar con `Rutas.detalle(lobbyId: String): String` y `Rutas.checkin(lobbyId: String): String` para codificar una sola vez. Leer `Rutas.ARG_LOBBY_ID` y resolver en el repositorio. En P-13, `moderacion/{lobbyId}` observa el lobby persistido en modo normal. Demo usa el argumento como variante visual. La cola de revisión local incluye publicaciones privadas mediante una proyección de título y descripción sin ubicación ni invitación.
 
 `VamosPuesDatabase` (`vamospues.db`) tendrá cuatro tablas:
 
@@ -122,3 +122,11 @@ DemoEstadoSelector(estados: List<String>, estadoActual: String,
 - B conserva `onVolver: () -> Unit` y `onPublicar: (SolicitudCrearLobby) -> Unit`.
 - C conserva `onAccion: (AccionDetalle) -> Unit` en Detalle y `onCheckIn: (String) -> Unit` en su grafo.
 - Estados de carga, vacío y error reutilizan `PantallaCargando`, `PantallaVacia` y `PantallaError`.
+
+## Integración P-13
+
+- El flujo normal permite seleccionar explícitamente un perfil local de prueba en Perfil. La selección vive en memoria y se repite tras reiniciar. Los perfiles conservan sus filas de Room y se inicializan sin sobrescribir su estado. La revisión local se habilita en debug al seleccionar explícitamente el perfil de revisor. Release carece de esa autorización de prueba.
+- Las categorías oficiales se inicializan de forma idempotente al observarlas. Crear lobby conserva el borrador en su ViewModel y comparte la fecha seleccionada con Calendarific. El repositorio devuelve el ID tras la escritura y el grafo abre el estado real de publicación.
+- `LobbiesRepository` incluye lectura de lobbies, revisión, actualización y eliminación. Los ViewModels usan la interfaz. Los comandos conservan sus validaciones y transacciones en Room.
+- Explorar y Mis lobbies observan Room. Detalle deriva acciones del usuario y del agregado autorizado. Geoapify y Cómo llegar solo reciben ubicaciones públicas. Open-Meteo utiliza la consulta estructurada. Check-in normal muestra asistencia únicamente desde el dato guardado. El QR demo usa un identificador genérico.
+- El UML de dominio añade `Lobby.zona: ZoneId`, con valor por defecto `America/La_Paz`, y `Lobby.puedeVerUbicacion(usuarioId: String): Boolean`. La regla de transición del estado se comparte con el repositorio. La rehidratación conserva el agregado y toma la zona de la columna existente `lobbies.zonaId`. El esquema y la versión de Room se conservan.

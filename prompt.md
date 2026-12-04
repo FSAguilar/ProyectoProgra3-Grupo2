@@ -9,6 +9,8 @@
 
 Los prompts son autocontenidos: los agentes de Android Studio no necesitan acceder a los proyectos de referencia. Copiar primero el contexto general y después los prompts asignados, uno por uno. No hay horarios ni estimaciones de duración.
 
+> Manual histórico. El diagnóstico de la sección 0, las firmas propuestas y los pasos de integración de la sección 9 reflejan la base `5ff02d5`. Para el código integrado consulta `docs/CONTRATOS_INTEGRACION.md` y `docs/INTEGRACION_CLIMA.md`.
+
 ## 0. Diagnóstico de develop y alcance acordado
 
 Esta guía sustituye la versión anterior. Conserva los identificadores P-00 a P-19, pero incorpora la lógica que falta en los Graphs, los estados reales, las relaciones de Room y la adaptación de las pantallas existentes. Antes de trabajar, comparar el HEAD local con el commit analizado; si la remodelación avanzó, conservar los cambios más recientes.

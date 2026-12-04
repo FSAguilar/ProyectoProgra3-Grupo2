@@ -84,10 +84,11 @@ class WeatherViewModel(
     /** Casos que se resuelven sin red: privacidad y fechas que el pronóstico de 7 días no cubre. */
     private fun motivoSinConsulta(consulta: ConsultaClima): MotivoClimaNoDisponible? {
         if (!consulta.esPublica) return MotivoClimaNoDisponible.UBICACION_PRIVADA
-        val hoy = reloj.instant().atZone(ZONA_PRONOSTICO).toLocalDate()
+        val ahora = reloj.instant().atZone(ZONA_PRONOSTICO).toLocalDateTime()
+        val hoy = ahora.toLocalDate()
         val diaEvento = consulta.fechaHoraLocalPronostico.toLocalDate()
         return when {
-            diaEvento.isBefore(hoy) -> MotivoClimaNoDisponible.EVENTO_PASADO
+            consulta.fechaHoraLocalPronostico.isBefore(ahora) -> MotivoClimaNoDisponible.EVENTO_PASADO
             diaEvento.isAfter(hoy.plusDays(WeatherRemoteDataSource.DIAS_PRONOSTICO - 1L)) ->
                 MotivoClimaNoDisponible.FUERA_DE_HORIZONTE
             else -> null
@@ -105,7 +106,8 @@ class WeatherViewModel(
         }
         return when (val evento = datos.pronosticoPara(consulta.fechaHoraLocalPronostico, reloj.millis())) {
             PronosticoEvento.SinConsulta ->
-                red.aviso?.let(WeatherUiState::Error) ?: WeatherUiState.Cargando
+                red.aviso?.let(WeatherUiState::Error) ?: if (red.actualizando) WeatherUiState.Cargando
+                else WeatherUiState.NoDisponible(MotivoClimaNoDisponible.SIN_DATOS)
             is PronosticoEvento.Disponible -> WeatherUiState.ConPronostico(
                 pronostico = evento.pronostico,
                 actualizadoEnMillis = evento.cachedAt,

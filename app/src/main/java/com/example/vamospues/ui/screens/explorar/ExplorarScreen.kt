@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.vamospues.Config
+import com.example.vamospues.data.FakeData
+import com.example.vamospues.model.estado.Activo
 import com.example.vamospues.ui.components.AuroraBackground
 import com.example.vamospues.ui.components.DemoEstadoSelector
 import com.example.vamospues.ui.components.EstadoVacioCard
@@ -60,7 +62,6 @@ import com.example.vamospues.ui.theme.BrandTypography
 import com.example.vamospues.ui.theme.FullShape
 import com.example.vamospues.ui.theme.MyApplicationTheme
 import java.time.LocalDate
-import java.time.LocalDateTime
 
 private const val CrearLobby = "Crear lobby"
 
@@ -69,13 +70,16 @@ fun ExplorarScreen(
     onLobbyClick: (String) -> Unit,
     onCreateLobbyClick: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: ExplorarViewModel = viewModel(factory = ExplorarViewModel.factory(LocalContext.current)),
+    viewModel: ExplorarViewModel? = null,
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val modelo = if (Config.MODO_DEMO) null else viewModel ?: viewModel(factory = ExplorarViewModel.factory(LocalContext.current))
+    var categoriaDemo by rememberSaveable { mutableStateOf<String?>("Fútbol") }
+    var radioDemo by rememberSaveable { mutableStateOf(RADIO_DEFECTO_KM) }
+    val state = modelo?.uiState?.collectAsStateWithLifecycle()?.value ?: ExplorarUiState.Cargando(categoriaDemo, radioDemo)
     var varianteDemo by rememberSaveable { mutableStateOf<ExplorarUiVariant?>(null) }
 
-    val estadoMostrado = if (Config.MODO_DEMO && varianteDemo != null) {
-        aplicarVarianteDemo(state, varianteDemo!!)
+    val estadoMostrado = if (Config.MODO_DEMO) {
+        aplicarVarianteDemo(state, varianteDemo ?: ExplorarUiVariant.CONTENIDO)
     } else {
         state
     }
@@ -84,17 +88,18 @@ fun ExplorarScreen(
         state = estadoMostrado,
         onCategoriaSelected = { categoria ->
             varianteDemo = null
-            viewModel.alternarCategoria(categoria)
+            if (modelo == null) categoriaDemo = categoria.takeUnless { it == categoriaDemo }
+            else modelo.alternarCategoria(categoria)
         },
         onRadioSelected = { radioKm ->
             varianteDemo = null
-            viewModel.seleccionarRadioKm(radioKm)
+            if (modelo == null) radioDemo = radioKm else modelo.seleccionarRadioKm(radioKm)
         },
         onLobbyClick = onLobbyClick,
         onCreateLobbyClick = onCreateLobbyClick,
         onReintentar = {
             varianteDemo = null
-            viewModel.reintentar()
+            modelo?.reintentar()
         },
         modifier = modifier,
         selectorDemo = if (Config.MODO_DEMO) {
@@ -249,16 +254,36 @@ private fun aplicarVarianteDemo(
     variante: ExplorarUiVariant,
 ): ExplorarUiState {
     val hoyDemo = LocalDate.of(2026, 12, 4)
-    val lobbiesDemo = if (base is ExplorarUiState.Contenido && base.lobbies.isNotEmpty()) {
-        base.lobbies
-    } else {
-        lobbiesPreviewDemo(hoyDemo)
+    val lobbiesDemo = FakeData.lobbies
+        .filter { it.esPublico() && it.estadoActual is Activo }
+        .mapIndexed { indice, lobby ->
+            val distancia = if (indice == 0) 1200.0 else 3400.0
+            ExplorarLobbyItem(
+                id = lobby.id,
+                titulo = lobby.titulo,
+                categoriaNombre = lobby.categoria.nombre,
+                fechaHora = lobby.fechaHora,
+                nombreLugar = lobby.ubicacion.nombreLugar,
+                cuposDisponibles = lobby.cuposDisponibles(),
+                cupoMaximo = lobby.cupoMaximo,
+                nivelTexto = lobby.nivel.name.lowercase().replaceFirstChar { it.uppercase() },
+                distanciaMetros = distancia,
+                distanciaTexto = formatearDistancia(distancia),
+            )
+        }
+        .filter {
+            (base.categoriaSeleccionada == null || it.categoriaNombre == base.categoriaSeleccionada) &&
+                (it.distanciaMetros ?: 0.0) <= base.radioKmSeleccionado * 1000
+        }
+    if (lobbiesDemo.isEmpty() && variante in setOf(ExplorarUiVariant.CONTENIDO, ExplorarUiVariant.PARTICIPANDO)) {
+        return ExplorarUiState.SinResultados(CATEGORIAS_EXPLORAR_DEFECTO, base.categoriaSeleccionada,
+            base.radioKmSeleccionado, tieneOrigenUbicacion = true)
     }
     return when (variante) {
         ExplorarUiVariant.CONTENIDO -> ExplorarUiState.Contenido(
             lobbies = lobbiesDemo,
             categorias = CATEGORIAS_EXPLORAR_DEFECTO,
-            categoriaSeleccionada = base.categoriaSeleccionada ?: "Fútbol",
+            categoriaSeleccionada = base.categoriaSeleccionada,
             radioKmSeleccionado = base.radioKmSeleccionado,
             tieneOrigenUbicacion = true,
             fechaReferencia = hoyDemo,
@@ -272,7 +297,7 @@ private fun aplicarVarianteDemo(
                 }
             },
             categorias = CATEGORIAS_EXPLORAR_DEFECTO,
-            categoriaSeleccionada = base.categoriaSeleccionada ?: "Fútbol",
+            categoriaSeleccionada = base.categoriaSeleccionada,
             radioKmSeleccionado = base.radioKmSeleccionado,
             tieneOrigenUbicacion = true,
             fechaReferencia = hoyDemo,
@@ -441,33 +466,6 @@ private fun ErrorExplorar(onReintentar: () -> Unit) {
         }
     }
 }
-
-private fun lobbiesPreviewDemo(hoy: LocalDate): List<ExplorarLobbyItem> = listOf(
-    ExplorarLobbyItem(
-        id = "preview-1",
-        titulo = "Fútbol al caer la tarde",
-        categoriaNombre = "Fútbol",
-        fechaHora = LocalDateTime.of(hoy.year, hoy.month, hoy.dayOfMonth, 19, 0),
-        nombreLugar = "Cancha Los Pinos",
-        cuposDisponibles = 2,
-        cupoMaximo = 10,
-        nivelTexto = "Principiante",
-        distanciaMetros = 1200.0,
-        distanciaTexto = "1,2 km",
-    ),
-    ExplorarLobbyItem(
-        id = "preview-2",
-        titulo = "Partido entre amigos",
-        categoriaNombre = "Fútbol",
-        fechaHora = LocalDateTime.of(hoy.plusDays(1).year, hoy.plusDays(1).month, hoy.plusDays(1).dayOfMonth, 18, 0),
-        nombreLugar = "Polideportivo Norte",
-        cuposDisponibles = 4,
-        cupoMaximo = 10,
-        nivelTexto = "Avanzado",
-        distanciaMetros = 3400.0,
-        distanciaTexto = "3,4 km",
-    ),
-)
 
 @Composable
 private fun VistaPreviaExplorar(variante: ExplorarUiVariant) {

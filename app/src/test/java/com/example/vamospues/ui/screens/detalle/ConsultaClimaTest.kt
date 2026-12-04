@@ -12,6 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import java.time.ZoneId
 
 class ConsultaClimaTest {
     private val fecha = LocalDateTime.of(2026, 12, 5, 19, 30)
@@ -36,7 +37,13 @@ class ConsultaClimaTest {
         assertEquals(fecha.minusHours(4), consulta.fechaHoraLocalPronostico)
     }
 
-    private fun lobby(visibilidad: Visibilidad) = Lobby(
+    @Test
+    fun usaLaZonaDelLobbyCuandoNoSeEspecificaOtra() {
+        val consulta = ConsultaClima.desde(lobby(Visibilidad.PUBLICO, ZoneOffset.UTC))
+        assertEquals(fecha.minusHours(4), consulta.fechaHoraLocalPronostico)
+    }
+
+    private fun lobby(visibilidad: Visibilidad, zona: ZoneId = ZoneId.of("America/La_Paz")) = Lobby(
         id = "lobby-prueba",
         titulo = "Partido",
         descripcion = "Prueba",
@@ -53,5 +60,6 @@ class ConsultaClimaTest {
         referencia = "",
         nivel = NivelHabilidad.PRINCIPIANTE,
         organizador = Usuario("u1", "Organizador", "org@example.com"),
+        zona = zona,
     )
 }
