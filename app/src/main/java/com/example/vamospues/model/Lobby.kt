@@ -13,6 +13,7 @@ import com.example.vamospues.model.estado.Lleno
 import com.example.vamospues.model.estado.PendienteModeracion
 import com.example.vamospues.model.moderacion.ResultadoAnalisis
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 class Lobby(
     val id: String,
@@ -31,6 +32,7 @@ class Lobby(
     referencia: String,
     val nivel: NivelHabilidad,
     val organizador: Usuario,
+    val zona: ZoneId = ZoneId.of("America/La_Paz"),
 ) : Reportable {
     val ubicacion = Ubicacion(latitud, longitud, nombreLugar, direccion, referencia)
 
@@ -44,6 +46,12 @@ class Lobby(
     val historialAnalisis: List<ResultadoAnalisis> get() = analisisRegistrados.toList()
 
     override fun obtenerId(): String = id
+
+    fun puedeVerUbicacion(usuarioId: String): Boolean =
+        esPublico() || organizador.id == usuarioId || participacionesRegistradas.any {
+            it.participante.id == usuarioId &&
+                it.estado in setOf(EstadoParticipacion.PENDIENTE, EstadoParticipacion.CONFIRMADA)
+        }
 
     fun agregarParticipante(usuario: Usuario): Participacion =
         estadoActual.agregarParticipante(this, usuario)
@@ -67,13 +75,7 @@ class Lobby(
     }
 
     fun cambiarEstado(nuevo: EstadoLobby) {
-        val permitido = when (estado) {
-            is PendienteModeracion -> nuevo is Activo || nuevo is Bloqueado
-            is Activo -> nuevo is Lleno || nuevo is EnProceso || nuevo is Bloqueado
-            is Lleno -> nuevo is Activo || nuevo is EnProceso
-            is EnProceso -> nuevo is Finalizado
-            is Finalizado, is Bloqueado -> false
-        }
+        val permitido = permiteTransicionLobby(estado, nuevo)
         check(permitido) {
             "Transición de ${estadoActual.javaClass.simpleName} a ${nuevo.javaClass.simpleName} no permitida."
         }
@@ -92,7 +94,40 @@ class Lobby(
 
     internal fun textoParaModeracion(): String = "$titulo\n$descripcion"
 
+    internal fun restaurarDesdePersistencia(
+        estadoRestaurado: EstadoLobby,
+        participacionesRestauradas: List<Participacion>,
+    ) {
+        check(participacionesRegistradas.isEmpty()) {
+            "No se puede rehidratar un lobby que ya tiene participaciones."
+        }
+        val idsParticipantes = mutableSetOf<String>()
+        for (participacion in participacionesRestauradas) {
+            check(idsParticipantes.add(participacion.participante.id)) {
+                "Participación duplicada para el usuario ${participacion.participante.id} en el lobby $id."
+            }
+        }
+        val confirmadas = participacionesRestauradas.count { it.estado == EstadoParticipacion.CONFIRMADA }
+        check(confirmadas <= cupoMaximo) {
+            "Las participaciones confirmadas ($confirmadas) exceden el cupo máximo ($cupoMaximo)."
+        }
+        check(estadoRestaurado !is Lleno || confirmadas == cupoMaximo) {
+            "El estado Lleno requiere que todas las plazas ($cupoMaximo) estén confirmadas."
+        }
+        estado = estadoRestaurado
+        participacionesRegistradas.addAll(participacionesRestauradas)
+    }
+
     fun registrarAnalisis(resultado: ResultadoAnalisis) {
         analisisRegistrados.add(ResultadoAnalisis(resultado))
     }
 }
+
+internal fun permiteTransicionLobby(actual: EstadoLobby, nuevo: EstadoLobby): Boolean =
+    when (actual) {
+        is PendienteModeracion -> nuevo is Activo || nuevo is Bloqueado
+        is Activo -> nuevo is Lleno || nuevo is EnProceso || nuevo is Bloqueado
+        is Lleno -> nuevo is Activo || nuevo is EnProceso
+        is EnProceso -> nuevo is Finalizado
+        is Finalizado, is Bloqueado -> false
+    }

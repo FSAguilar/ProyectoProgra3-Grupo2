@@ -2,6 +2,7 @@ package com.example.vamospues.ui.screens.detalle
 
 import com.example.vamospues.model.Lobby
 import com.example.vamospues.model.Usuario
+import com.example.vamospues.model.enums.EstadoCuenta
 import com.example.vamospues.model.enums.EstadoParticipacion
 import com.example.vamospues.model.enums.TipoAcceso
 import com.example.vamospues.model.estado.Activo
@@ -52,8 +53,16 @@ data class DetalleLobbyUi(
 
 sealed interface DetalleUiState {
     data object Cargando : DetalleUiState
-    data class Error(val noEncontrado: Boolean = false) : DetalleUiState
-    data class Contenido(val lobby: DetalleLobbyUi, val accion: AccionDetalle) : DetalleUiState
+    data class Error(val noEncontrado: Boolean = false, val mensaje: String? = null) : DetalleUiState
+    data class Contenido(
+        val lobby: DetalleLobbyUi,
+        val accion: AccionDetalle,
+        val checkInDisponibleHoy: Boolean = true,
+        val accionPermitida: Boolean = true,
+        val motivoRestriccion: String? = null,
+        val lobbyPersistido: Lobby? = null,
+        val usuarioActualId: String? = null,
+    ) : DetalleUiState
 }
 
 private const val TextoConfirmado = "Confirmado"
@@ -91,7 +100,7 @@ fun detalleLobbyUi(lobby: Lobby, usuario: Usuario, hoy: LocalDate): DetalleLobby
 
 /**
  * Variante del botón principal según el estado del lobby y la relación del usuario con él.
- * La validación de fecha y ubicación del check-in la hace la pantalla de Check-in.
+ * La validación de fecha y ubicación del check-in se complementa en el ViewModel / CheckIn.
  */
 fun accionPorDefecto(lobby: Lobby, usuario: Usuario): AccionDetalle {
     val participacion = lobby.participaciones.firstOrNull { it.participante.id == usuario.id }
@@ -110,6 +119,39 @@ fun accionPorDefecto(lobby: Lobby, usuario: Usuario): AccionDetalle {
             lobby.tipoAcceso == TipoAcceso.CON_APROBACION || !lobby.esPublico() -> AccionDetalle.SOLICITAR
             else -> AccionDetalle.UNIRME
         }
+    }
+}
+
+fun esDiaDelEvento(lobby: Lobby, fechaActual: LocalDate): Boolean =
+    lobby.fechaHora.toLocalDate() == fechaActual
+
+fun validarElegibilidadAccion(
+    lobby: Lobby,
+    usuario: Usuario,
+    fechaActual: LocalDate,
+): String? {
+    if (usuario.estado != EstadoCuenta.ACTIVA) {
+        return "Tu cuenta no está activa para realizar esta acción."
+    }
+    val participacion = lobby.participaciones.firstOrNull { it.participante.id == usuario.id }
+    val accion = accionPorDefecto(lobby, usuario)
+    return when (accion) {
+        AccionDetalle.UNIRME, AccionDetalle.SOLICITAR -> when {
+            lobby.categoria.requiereVerificacionEdad -> "Esta categoría requiere verificación de edad."
+            participacion?.estado == EstadoParticipacion.RECHAZADA ->
+                "Tu solicitud para este lobby fue rechazada."
+            lobby.fechaHora.toLocalDate().isBefore(fechaActual) ->
+                "La fecha del lobby ya pasó."
+            else -> null
+        }
+        AccionDetalle.CHECK_IN -> when {
+            !esDiaDelEvento(lobby, fechaActual) ->
+                "El check-in solo está disponible el día del evento."
+            participacion?.checkInRealizado == true ->
+                "Ya registraste tu asistencia."
+            else -> null
+        }
+        else -> null
     }
 }
 

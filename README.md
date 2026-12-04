@@ -2,7 +2,7 @@
 
 <img src="app/src/main/ic_launcher-playstore.png" alt="Logo de VamosPues" width="128" />
 
-VamosPues es una app Android para encontrar y organizar planes en grupo (fútbol, vóley, cine, juegos de mesa) con moderación de contenido. Esta entrega es una **demo interactiva de UI**: se navega, se completan formularios y se cambian variantes visuales, pero no hay red, base de datos, GPS, cámara ni moderación real.
+VamosPues es una app Android para encontrar y organizar planes en grupo (fútbol, vóley, cine, juegos de mesa) con moderación de contenido. La aplicación integra persistencia local de lobbies con Room y las APIs de Geoapify, Calendarific, Open-Meteo y QR Server. En Perfil se selecciona una identidad local de prueba para la sesión. En debug, el revisor local de prueba se selecciona explícitamente desde Perfil.
 
 ## Tecnologías
 
@@ -21,7 +21,7 @@ VamosPues es una app Android para encontrar y organizar planes en grupo (fútbol
 
 ## Modo demo
 
-`Config.MODO_DEMO = true` (en `com.example.vamospues.Config`) muestra en cada pantalla una fila de chips (`DemoEstadoSelector`) para forzar sus variantes: cargando, error, vacío y estados propios del flujo. Las acciones (unirse, reportar, check-in, publicar, votar…) solo cambian el estado local de la UI; **nunca** modifican `FakeData` ni el modelo.
+`MODO_DEMO=true` en `local.properties` para una compilación debug muestra en cada pantalla una fila de chips (`DemoEstadoSelector`) para forzar sus variantes: cargando, error, vacío y estados propios del flujo. Las acciones (unirse, reportar, check-in, publicar, votar…) solo cambian el estado local de la UI; **nunca** modifican `FakeData` ni el modelo.
 
 ## Estructura
 
@@ -54,11 +54,11 @@ Las capturas de Figma que sirven de referencia visual están en `docs/referencia
 | Ruta | Pantalla | Llega desde |
 |---|---|---|
 | `explorar` (inicio) | Explorar | Barra inferior |
-| `misLobbies` | Mis lobbies (provisional) | Barra inferior |
+| `misLobbies` | Mis lobbies | Barra inferior |
 | `chat` | Chat | Barra inferior |
 | `perfil` | Perfil | Barra inferior |
 | `crearLobby` | Crear lobby | FAB de Explorar · "Editar lobby" en Moderación |
-| `moderacion/{estado}` | Resultado de publicación | Publicar en Crear lobby |
+| `moderacion/{lobbyId}` | Resultado de publicación | Publicar en Crear lobby |
 | `detalle/{lobbyId}` | Detalle del lobby | Tarjeta de Explorar · "Ver lobby" en Moderación |
 | `checkin/{lobbyId}` | Check-in | Botón Check-in del Detalle |
 | `admin` | Administración (provisional) | Perfil en variante Admin |

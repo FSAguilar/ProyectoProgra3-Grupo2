@@ -1,0 +1,20 @@
+{
+  "latitude": -16.55536,
+  "longitude": -68.12201,
+  "utc_offset_seconds": -14400,
+  "timezone": "America/La_Paz",
+  "hourly_units": {
+    "time": "iso8601",
+    "temperature_2m": "°C",
+    "precipitation_probability": "%",
+    "weather_code": "wmo code",
+    "wind_speed_10m": "km/h"
+  },
+  "hourly": {
+    "time": [],
+    "temperature_2m": [],
+    "precipitation_probability": [],
+    "weather_code": [],
+    "wind_speed_10m": []
+  }
+}

@@ -1,6 +1,19 @@
 package com.example.vamospues.ui.navigation
 
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import android.content.ActivityNotFoundException
+import androidx.compose.runtime.DisposableEffect
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.vamospues.model.enums.EstadoParticipacion
+import com.example.vamospues.ui.components.StaticLocationMap
+import com.example.vamospues.ui.screens.detalle.*
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +69,10 @@ fun NavGraphBuilder.detalleGraph(onCheckIn: (String) -> Unit, onVolver: (() -> U
 
 @Composable
 private fun DetalleDestino(lobbyId: String, onVolver: () -> Unit, onCheckIn: (String) -> Unit) {
+    if (!Config.MODO_DEMO) {
+        DetallePersistido(lobbyId, onVolver, onCheckIn)
+        return
+    }
     val usuario = FakeData.usuarioActual
     val lobby = remember(lobbyId) { FakeData.lobbies.firstOrNull { it.id == lobbyId } }
     // En modo demo el evento se presenta como "hoy", igual que en Check-in.
@@ -200,4 +217,93 @@ private fun DetalleDestino(lobbyId: String, onVolver: () -> Unit, onCheckIn: (St
             } else null,
         )
     }
+}
+
+@Composable
+private fun DetallePersistido(lobbyId: String, onVolver: () -> Unit, onCheckIn: (String) -> Unit) {
+    val context = LocalContext.current
+    val vm: DetalleViewModel = viewModel(factory = DetalleViewModel.factory(context))
+    val climaVm: WeatherViewModel = viewModel(factory = WeatherViewModel.Factory)
+    val mapaVm: MapaDetalleViewModel = viewModel(factory = MapaDetalleViewModel.Factory)
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    val clima by climaVm.uiState.collectAsStateWithLifecycle()
+    val mapa by mapaVm.uiState.collectAsStateWithLifecycle()
+    val contenido = state as? DetalleUiState.Contenido
+    val lobby = contenido?.lobbyPersistido
+    val usuarioId = contenido?.usuarioActualId
+    val ubicacionPublica = lobby?.takeIf { it.esPublico() }?.ubicacion
+    val consulta = lobby?.let { ConsultaClima.desde(it, it.zona) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var menu by rememberSaveable(lobbyId) { mutableStateOf(false) }
+
+    LaunchedEffect(lobbyId) { vm.cargar(lobbyId) }
+    LaunchedEffect(consulta) { climaVm.cargar(consulta) }
+    LaunchedEffect(ubicacionPublica) { mapaVm.cargar(ubicacionPublica) }
+    DisposableEffect(climaVm, mapaVm) {
+        onDispose {
+            climaVm.cargar(null)
+            mapaVm.cargar(null)
+        }
+    }
+    LaunchedEffect(vm) {
+        vm.eventos.collect { evento ->
+            when (evento) {
+                is EventoDetalle.NavegarCheckIn -> onCheckIn(evento.lobbyId)
+                is EventoDetalle.Mensaje -> snackbar.showSnackbar(evento.texto)
+                is EventoDetalle.NoDisponible -> snackbar.showSnackbar(evento.texto)
+                is EventoDetalle.Participacion -> when (val resultado = evento.evento) {
+                    is EventoParticipacion.Actualizada -> Unit
+                    is EventoParticipacion.Fallida -> snackbar.showSnackbar(resultado.mensaje)
+                }
+            }
+        }
+    }
+
+    DetalleLobbyScreen(
+        state = state,
+        menuAbierto = menu,
+        onMenuAbiertoChange = { menu = it },
+        onVolver = onVolver,
+        onReportar = vm::reportar,
+        onComoLlegar = {
+            val destino = ubicacionPublica
+            if (destino == null) {
+                scope.launch { snackbar.showSnackbar("Cómo llegar solo está disponible para lobbies públicos.") }
+            } else {
+                val coordenadas = "${destino.latitud},${destino.longitud}"
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$coordenadas?q=$coordenadas")))
+                } catch (_: ActivityNotFoundException) {
+                    scope.launch { snackbar.showSnackbar("No hay una aplicación de mapas disponible.") }
+                }
+            }
+        },
+        onAccion = { vm.ejecutarAccionPrincipal() },
+        onReintentar = vm::reintentar,
+        snackbarHostState = snackbar,
+        clima = consulta?.let { { WeatherSection(clima, climaVm::reintentar) } },
+        mapa = ubicacionPublica?.let { lugar -> { StaticLocationMap(mapa?.imagen.takeIf { mapa?.ubicacion == lugar }) } },
+        participacion = lobby?.let { actual ->
+            {
+                Column {
+                    if (actual.organizador.id == usuarioId && !actual.esPublico() && actual.codigoInvitacion.isNotBlank()) {
+                        Text("ID del lobby: ${actual.id}")
+                        Text("Código de invitación: ${actual.codigoInvitacion}")
+                    }
+                    val inscripcion = actual.participaciones.firstOrNull { it.participante.id == usuarioId }
+                    if (inscripcion?.estado in setOf(EstadoParticipacion.PENDIENTE, EstadoParticipacion.CONFIRMADA)) {
+                        TextButton(onClick = vm::cancelarParticipacion) { Text("Cancelar participación") }
+                    }
+                    if (actual.organizador.id == usuarioId) {
+                        actual.participaciones.filter { it.estado == EstadoParticipacion.PENDIENTE }.forEach {
+                            Text(it.participante.nombre)
+                            TextButton(onClick = { vm.aprobarSolicitud(it.participante.id) }) { Text("Aprobar") }
+                            TextButton(onClick = { vm.rechazarSolicitud(it.participante.id) }) { Text("Rechazar") }
+                        }
+                    }
+                }
+            }
+        },
+    )
 }

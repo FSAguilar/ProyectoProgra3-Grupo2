@@ -21,7 +21,7 @@ fun DemoEstadoSelector(
     onEstadoSelected: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (!Config.MODO_DEMO) return
+    if (!Config.modoDemoEnUi()) return
 
     Surface(
         color = MaterialTheme.colorScheme.surfaceVariant,

@@ -1,35 +1,76 @@
 package com.example.vamospues.ui.screens.crearlobby
 
 import android.content.res.Configuration
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.vamospues.Config
 import com.example.vamospues.data.FakeData
+import com.example.vamospues.data.mappers.coordenadasValidas
+import com.example.vamospues.model.Ubicacion
+import com.example.vamospues.ui.components.AuroraBackground
 import com.example.vamospues.ui.components.DemoEstadoSelector
+import com.example.vamospues.ui.components.ExpressiveHeader
+import com.example.vamospues.ui.components.HolidayNotice
+import com.example.vamospues.ui.components.StaticLocationMap
+import com.example.vamospues.ui.theme.FullShape
 import com.example.vamospues.ui.theme.MyApplicationTheme
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-enum class CrearLobbyVariant {
-    DATOS, VALIDACION, PUBLICANDO
+enum class CrearLobbyVariant(val etiqueta: String) {
+    DATOS("Datos"),
+    PRIVADO("Ubicación privada"),
+    VALIDACION("Validación"),
+    PUBLICANDO("Publicando"),
+    FECHA("Fecha"),
+    HORA("Hora"),
+    CATEGORIA("Categoría"),
+    VACIO("Formulario vacío"),
 }
+
+private const val TituloDemo = "Fútbol al caer la tarde"
+private const val DescripcionDemo = "Una pichanga tranquila. Trae agua y ganas de jugar."
+private const val PublicarLobby = "Publicar lobby"
+private const val Cancelar = "Cancelar"
+private const val NombreDelLugar = "Nombre del lugar"
+private const val Direccion = "Dirección"
+private const val Referencia = "Referencia"
+private const val UbicacionPendiente = "Confirma la ubicación del encuentro."
+private const val ConfirmarUbicacion = "Confirmar ubicación"
+private const val IngresarCoordenadas = "Introduce las coordenadas del encuentro sin conexión."
+private const val CompletarUbicacion = "Completa el nombre y la dirección antes de confirmar."
+private const val Latitud = "Latitud"
+private const val Longitud = "Longitud"
+private const val CoordenadasInvalidas = "Usa una latitud entre −90 y 90 y una longitud entre −180 y 180."
+
+private val zonaDelEvento = ZoneId.of("America/La_Paz")
 
 private val formatoFecha = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es"))
 private val formatoHora = DateTimeFormatter.ofPattern("HH:mm")
@@ -38,71 +79,209 @@ private val horaPorDefecto = LocalTime.of(19, 0)
 private fun LocalDate.aMillisUtc(): Long = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 private fun Long.aFechaUtc(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate()
 
-/** Campo de solo lectura que abre un selector al tocarlo (el teclado nunca aparece). */
+@Composable
+private fun CampoFormulario(
+    valor: String,
+    onValueChange: (String) -> Unit,
+    etiqueta: String,
+    modifier: Modifier = Modifier,
+    multilinea: Boolean = false,
+    error: String? = null,
+) {
+    val colores = MaterialTheme.colorScheme
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BasicTextField(
+            value = valor,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = etiqueta },
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = colores.onSurface),
+            singleLine = !multilinea,
+            cursorBrush = SolidColor(colores.primary),
+            decorationBox = { editor ->
+                ContenedorCampo(
+                    etiqueta = etiqueta,
+                    error = error,
+                    modifier = Modifier.heightIn(min = if (multilinea && valor.isNotBlank()) 94.dp else 72.dp),
+                    contenido = { editor() },
+                )
+            },
+        )
+        if (error != null) {
+            Text(error, color = colores.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+private fun ContenedorCampo(
+    etiqueta: String,
+    modifier: Modifier = Modifier,
+    error: String? = null,
+    contenido: @Composable () -> Unit,
+) {
+    val colores = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = colores.surface,
+        border = BorderStroke(1.dp, if (error == null) colores.outline else colores.error),
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                etiqueta,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (error == null) colores.onSurfaceVariant else colores.error,
+            )
+            contenido()
+        }
+    }
+}
+
 @Composable
 private fun CampoSelector(
     valor: String,
     etiqueta: String,
-    icono: androidx.compose.ui.graphics.vector.ImageVector,
-    descripcionIcono: String,
-    error: String?,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    error: String? = null,
+    onClick: (() -> Unit)? = null,
 ) {
-    val interaccion = remember { MutableInteractionSource() }
-    val presionado by interaccion.collectIsPressedAsState()
-    LaunchedEffect(presionado) { if (presionado) onClick() }
-    OutlinedTextField(
-        value = valor,
-        onValueChange = {},
-        readOnly = true,
-        label = { Text(text = etiqueta) },
-        trailingIcon = {
-            IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
-                Icon(icono, contentDescription = descripcionIcono)
+    val campo: @Composable () -> Unit = {
+        ContenedorCampo(etiqueta, modifier = Modifier.heightIn(min = 72.dp), error = error) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(valor, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Icon(
+                    Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
             }
-        },
-        isError = error != null,
-        supportingText = error?.let { { Text(text = it) } },
-        interactionSource = interaccion,
+        }
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (onClick == null) {
+            campo()
+        } else {
+            Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = Color.Transparent) {
+                campo()
+            }
+        }
+        if (error != null) {
+            Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+@Composable
+fun CrearLobbyScreen(
+    onBackClick: () -> Unit,
+    onPublishSuccess: () -> Unit,
+    modifier: Modifier = Modifier,
+    onPublicar: ((Ubicacion?) -> Unit)? = null,
+    publicacion: CrearLobbyUiState = CrearLobbyUiState(),
+    onEditar: (((BorradorCrearLobby) -> BorradorCrearLobby) -> Unit)? = null,
+) {
+    val locationViewModel: LocationViewModel? = if (Config.modoDemoEnUi()) {
+        null
+    } else {
+        viewModel(factory = LocationViewModel.Factory)
+    }
+    val calendarViewModel: CalendarViewModel? = if (Config.modoDemoEnUi()) {
+        null
+    } else {
+        viewModel(factory = CalendarViewModel.Factory)
+    }
+    FormularioCrearLobby(
+        onBackClick = onBackClick,
+        onPublishSuccess = onPublishSuccess,
         modifier = modifier,
-        shape = MaterialTheme.shapes.medium
+        locationViewModel = locationViewModel,
+        calendarViewModel = calendarViewModel,
+        onPublicar = onPublicar,
+        publicacion = publicacion,
+        onEditar = onEditar,
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CrearLobbyScreen(
+private fun FormularioCrearLobby(
     onBackClick: () -> Unit,
     onPublishSuccess: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    varianteInicial: CrearLobbyVariant = CrearLobbyVariant.DATOS,
+    enPreview: Boolean = false,
+    locationViewModel: LocationViewModel? = null,
+    calendarViewModel: CalendarViewModel? = null,
+    onPublicar: ((Ubicacion?) -> Unit)? = null,
+    publicacion: CrearLobbyUiState = CrearLobbyUiState(),
+    onEditar: (((BorradorCrearLobby) -> BorradorCrearLobby) -> Unit)? = null,
 ) {
-    var titulo by remember { mutableStateOf("Fútbol al caer la tarde") }
-    var descripcion by remember { mutableStateOf("Una pichanga tranquila. Trae agua y ganas de jugar.") }
-    var categoriaSeleccionada by remember { mutableStateOf(FakeData.categorias.firstOrNull()?.nombre ?: "Fútbol") }
-    var categoriaExpanded by remember { mutableStateOf(false) }
+    val demo = enPreview || Config.MODO_DEMO
+    val vacioInicial = !demo || varianteInicial == CrearLobbyVariant.VACIO
+    val hoy = if (enPreview) LocalDate.of(2026, 11, 18) else LocalDate.now(zonaDelEvento)
+    val fechaInicial = hoy.plusDays(1).toEpochDay()
+    val horaInicial = horaPorDefecto.toSecondOfDay() / 60
+    val categorias = if (demo) FakeData.categorias else publicacion.categorias
+    val primeraCategoria = categorias.firstOrNull()?.id.orEmpty()
+    var borradorDemo by remember {
+        mutableStateOf(
+            BorradorCrearLobby(
+                titulo = if (vacioInicial || varianteInicial == CrearLobbyVariant.VALIDACION) "" else TituloDemo,
+                descripcion = if (vacioInicial) "" else DescripcionDemo,
+                categoriaSeleccionada = if (vacioInicial) "" else primeraCategoria,
+                fechaDia = fechaInicial.takeUnless { vacioInicial },
+                horaMinuto = horaInicial.takeUnless { vacioInicial },
+                esPrivado = varianteInicial == CrearLobbyVariant.PRIVADO,
+                nombreLugar = if (demo) "Cancha Los Pinos" else "",
+                direccion = if (demo) "Av. Los Pinos 240, Lima" else "",
+                referencia = if (demo) "Puerta 2, junto al kiosco" else "",
+            ),
+        )
+    }
+    fun editar(cambio: (BorradorCrearLobby) -> BorradorCrearLobby) {
+        if (demo) borradorDemo = cambio(borradorDemo) else onEditar?.invoke(cambio)
+    }
+    val borrador = if (demo) borradorDemo else publicacion.borrador
+    val (titulo, descripcion, categoriaSeleccionada, fechaDia, horaMinuto, cupos,
+        esPrivado, requiereAprobacion, nombreLugar, direccion, referencia) = borrador
+    var categoriaExpanded by rememberSaveable { mutableStateOf(varianteInicial == CrearLobbyVariant.CATEGORIA) }
     // Guardados como epochDay / minuto del día para sobrevivir a rotaciones; null = sin elegir.
-    var fechaDia by rememberSaveable { mutableStateOf<Long?>(LocalDate.now().plusDays(1).toEpochDay()) }
-    var horaMinuto by rememberSaveable { mutableStateOf<Int?>(horaPorDefecto.toSecondOfDay() / 60) }
-    var mostrarFecha by rememberSaveable { mutableStateOf(false) }
-    var mostrarHora by rememberSaveable { mutableStateOf(false) }
+    var mostrarFecha by rememberSaveable { mutableStateOf(varianteInicial == CrearLobbyVariant.FECHA) }
+    var mostrarHora by rememberSaveable { mutableStateOf(varianteInicial == CrearLobbyVariant.HORA) }
     var intentoPublicar by rememberSaveable { mutableStateOf(false) }
     val fecha = fechaDia?.let(LocalDate::ofEpochDay)
     val hora = horaMinuto?.let { LocalTime.of(it / 60, it % 60) }
-    var cupos by remember { mutableStateOf(10) }
-    var esPrivado by remember { mutableStateOf(false) }
-    var requiereAprobacion by remember { mutableStateOf(true) }
-    var nombreLugar by remember { mutableStateOf("Cancha Los Pinos") }
-    var direccion by remember { mutableStateOf("Av. Los Pinos 240, Lima") }
-    var referencia by remember { mutableStateOf("Puerta 2, junto al kiosco") }
+    var mostrarCoordenadas by rememberSaveable { mutableStateOf(false) }
+    val locationState = locationViewModel?.uiState?.collectAsStateWithLifecycle()?.value ?: LocationUiState()
+    val calendarState = calendarViewModel?.uiState?.collectAsStateWithLifecycle()?.value ?: CalendarUiState()
+    val lugarConfirmado = locationState.seleccionada?.takeIf {
+        it.nombreLugar == nombreLugar && it.direccion == direccion
+    }
 
-    var varianteDemo by remember { mutableStateOf(CrearLobbyVariant.DATOS) }
+    LaunchedEffect(fecha, calendarViewModel) { calendarViewModel?.seleccionarFecha(fecha) }
+    LaunchedEffect(esPrivado, locationViewModel) { locationViewModel?.cambiarPrivacidad(esPrivado) }
+
+    fun editarUbicacion(texto: String) {
+        locationViewModel?.cambiarPrivacidad(esPrivado)
+        locationViewModel?.editarConsulta(if (esPrivado) "" else texto)
+    }
+
+    var varianteDemo by rememberSaveable { mutableStateOf(varianteInicial) }
     var isPublishing by remember { mutableStateOf(false) }
 
-    val tituloError = varianteDemo == CrearLobbyVariant.VALIDACION && titulo.isBlank()
-
     val mostrarErrores = varianteDemo == CrearLobbyVariant.VALIDACION || intentoPublicar
-    val fechaHoraFutura = fecha != null && hora != null && LocalDateTime.of(fecha, hora).isAfter(LocalDateTime.now())
+    val tituloError = publicacion.erroresCampos[CampoCrearLobby.TITULO]
+        ?: if (mostrarErrores && titulo.isBlank()) "El título es obligatorio." else null
+    val fechaHora = if (fecha != null && hora != null) LocalDateTime.of(fecha, hora) else null
+    val fechaHoraFutura = fechaHora?.isAfter(LocalDateTime.now(zonaDelEvento)) == true
     val errorFecha = if (mostrarErrores && fecha == null) "Selecciona una fecha" else null
     val errorHora = when {
         !mostrarErrores -> null
@@ -111,127 +290,152 @@ fun CrearLobbyScreen(
         else -> null
     }
 
+    val publicando = publicacion.estaPublicando || isPublishing || varianteDemo == CrearLobbyVariant.PUBLICANDO
+    val formularioVacio = titulo.isBlank() && descripcion.isBlank() &&
+        categoriaSeleccionada.isBlank() && fecha == null && hora == null
+    val mostrandoSelector = mostrarFecha
+    val cerrarSelector = {
+        mostrarFecha = false
+        if (varianteDemo == CrearLobbyVariant.FECHA) {
+            varianteDemo = CrearLobbyVariant.DATOS
+        }
+    }
+
+    BackHandler(enabled = mostrandoSelector, onBack = cerrarSelector)
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(text = "Crear lobby") },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(imageVector = Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Volver")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.primary
-                )
+            ExpressiveHeader(
+                titulo = "Crear lobby",
+                onVolver = if (mostrandoSelector) cerrarSelector else onBackClick,
             )
         },
-        modifier = modifier
+        bottomBar = {
+            if (!mostrandoSelector) {
+                Column {
+                    publicacion.errorGeneral?.let { mensaje ->
+                        Text(mensaje, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
+                    }
+                    Button(
+                        onClick = {
+                            intentoPublicar = true
+                            if (titulo.isNotBlank() && fechaHoraFutura) {
+                                if (demo) {
+                                    isPublishing = true
+                                    onPublishSuccess()
+                                }
+                            }
+                            if (!demo) onPublicar?.invoke(lugarConfirmado)
+                        },
+                        enabled = !publicando && !formularioVacio,
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = if (publicando) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            disabledContentColor = if (publicando) MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                        modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 48.dp),
+                        shape = FullShape,
+                    ) {
+                        Text(if (publicando) "Publicando..." else PublicarLobby)
+                    }
+                }
+            }
+        },
+        modifier = modifier,
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) { innerPadding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+            modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
-            if (com.example.vamospues.Config.MODO_DEMO) {
+            if (Config.MODO_DEMO && !enPreview && !mostrandoSelector) {
                 DemoEstadoSelector(
-                    estados = listOf("Datos", "Validación", "Publicando"),
-                    estadoActual = when (varianteDemo) {
-                        CrearLobbyVariant.DATOS -> if (esPrivado) "Privado" else "Datos"
-                        CrearLobbyVariant.VALIDACION -> "Validación"
-                        CrearLobbyVariant.PUBLICANDO -> "Publicando"
+                    estados = CrearLobbyVariant.entries.map { it.etiqueta },
+                    estadoActual = if (esPrivado && varianteDemo == CrearLobbyVariant.DATOS) {
+                        CrearLobbyVariant.PRIVADO.etiqueta
+                    } else {
+                        varianteDemo.etiqueta
                     },
-                    onEstadoSelected = { estado ->
-                        varianteDemo = when (estado) {
-                            "Datos" -> {
-                                esPrivado = false
-                                if (fechaDia == null) fechaDia = LocalDate.now().plusDays(1).toEpochDay()
-                                if (horaMinuto == null) horaMinuto = horaPorDefecto.toSecondOfDay() / 60
-                                intentoPublicar = false
-                                CrearLobbyVariant.DATOS
+                    onEstadoSelected = { etiqueta ->
+                        val siguiente = CrearLobbyVariant.entries.first { it.etiqueta == etiqueta }
+                        varianteDemo = siguiente
+                        intentoPublicar = false
+                        when (siguiente) {
+                            CrearLobbyVariant.FECHA -> mostrarFecha = true
+                            CrearLobbyVariant.HORA -> mostrarHora = true
+                            CrearLobbyVariant.CATEGORIA -> categoriaExpanded = true
+                            else -> {
+                                val vacio = siguiente == CrearLobbyVariant.VACIO
+                                editar {
+                                    it.copy(
+                                        titulo = if (vacio || siguiente == CrearLobbyVariant.VALIDACION) "" else TituloDemo,
+                                        descripcion = if (vacio) "" else DescripcionDemo,
+                                        categoriaSeleccionada = if (vacio) "" else primeraCategoria,
+                                        fechaDia = fechaInicial.takeUnless { vacio },
+                                        horaMinuto = horaInicial.takeUnless { vacio },
+                                        esPrivado = siguiente == CrearLobbyVariant.PRIVADO,
+                                    )
+                                }
                             }
-                            "Privado" -> { esPrivado = true; CrearLobbyVariant.DATOS }
-                            "Validación" -> {
-                                titulo = ""
-                                fechaDia = null
-                                horaMinuto = null
-                                CrearLobbyVariant.VALIDACION
-                            }
-                            else -> CrearLobbyVariant.PUBLICANDO
                         }
-                    }
+                    },
                 )
             }
 
-            if (varianteDemo == CrearLobbyVariant.PUBLICANDO || isPublishing) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.primary
-                )
+            if (mostrarFecha) {
+                SelectorFecha(fecha, hoy, cerrarSelector) {
+                    editar { actual -> actual.copy(fechaDia = it.toEpochDay()) }
+                }
+                return@Column
             }
-
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(
-                    text = "Datos del plan",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("CREAR LOBBY", style = MaterialTheme.typography.labelSmall)
+                    Text("Todo empieza\ncon un plan", style = MaterialTheme.typography.headlineLarge)
+                }
+                Text("Datos del plan", style = MaterialTheme.typography.titleMedium)
 
-                OutlinedTextField(
-                    value = titulo,
-                    onValueChange = { titulo = it },
-                    label = { Text(text = "Título") },
-                    isError = tituloError,
-                    supportingText = if (tituloError) {
-                        { Text(text = "El título es obligatorio", color = MaterialTheme.colorScheme.error) }
-                    } else null,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium
-                )
+                CampoFormulario(titulo, { editar { actual -> actual.copy(titulo = it) } }, "Título", error = tituloError)
+                CampoFormulario(descripcion, { editar { actual -> actual.copy(descripcion = it) } }, "Descripción", multilinea = true,
+                    error = publicacion.erroresCampos[CampoCrearLobby.DESCRIPCION])
 
-                OutlinedTextField(
-                    value = descripcion,
-                    onValueChange = { descripcion = it },
-                    label = { Text(text = "Descripción") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 3,
-                    shape = MaterialTheme.shapes.medium
-                )
-
-                // Category Dropdown
                 ExposedDropdownMenuBox(
                     expanded = categoriaExpanded,
-                    onExpandedChange = { categoriaExpanded = !categoriaExpanded },
-                    modifier = Modifier.fillMaxWidth()
+                    onExpandedChange = { categoriaExpanded = it },
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    OutlinedTextField(
-                        value = categoriaSeleccionada,
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text(text = "Categoría") },
-                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoriaExpanded) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable, enabled = true),
-                        shape = MaterialTheme.shapes.medium
+                    CampoSelector(
+                        valor = categorias.firstOrNull { it.id == categoriaSeleccionada }?.nombre.orEmpty(),
+                        etiqueta = "Categoría",
+                        error = if (!demo && mostrarErrores && categoriaSeleccionada.isBlank()) "Selecciona una categoría" else null,
+                        modifier = Modifier.fillMaxWidth()
+                            .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                     )
                     ExposedDropdownMenu(
                         expanded = categoriaExpanded,
-                        onDismissRequest = { categoriaExpanded = false }
+                        onDismissRequest = { categoriaExpanded = false },
+                        shape = MaterialTheme.shapes.medium,
+                        containerColor = MaterialTheme.colorScheme.surface,
                     ) {
-                        FakeData.categorias.forEach { cat ->
+                        categorias.forEach { cat ->
+                            val seleccionada = cat.id == categoriaSeleccionada
+                            val colores = MaterialTheme.colorScheme
                             DropdownMenuItem(
-                                text = { Text(cat.nombre) },
+                                text = { Text(cat.nombre, color = if (seleccionada) colores.onPrimaryContainer else colores.onSurface) },
+                                trailingIcon = if (seleccionada) {
+                                    { Icon(Icons.Rounded.Check, contentDescription = "Seleccionada", tint = colores.primary) }
+                                } else null,
+                                modifier = if (seleccionada) Modifier.background(colores.primaryContainer) else Modifier,
                                 onClick = {
-                                    categoriaSeleccionada = cat.nombre
+                                    editar { actual -> actual.copy(categoriaSeleccionada = cat.id) }
                                     categoriaExpanded = false
-                                }
+                                },
                             )
                         }
                     }
@@ -244,8 +448,6 @@ fun CrearLobbyScreen(
                     CampoSelector(
                         valor = fecha?.format(formatoFecha).orEmpty(),
                         etiqueta = "Fecha",
-                        icono = Icons.Rounded.DateRange,
-                        descripcionIcono = "Elegir fecha",
                         error = errorFecha,
                         onClick = { mostrarFecha = true },
                         modifier = Modifier.weight(1f)
@@ -253,55 +455,65 @@ fun CrearLobbyScreen(
                     CampoSelector(
                         valor = hora?.format(formatoHora).orEmpty(),
                         etiqueta = "Hora",
-                        icono = Icons.Rounded.Schedule,
-                        descripcionIcono = "Elegir hora",
                         error = errorHora,
                         onClick = { mostrarHora = true },
                         modifier = Modifier.weight(1f)
                     )
                 }
 
+                HolidayNotice(
+                    fecha = fecha,
+                    feriados = calendarState.feriados.takeIf { calendarState.fechaSeleccionada == fecha }.orEmpty(),
+                    cargando = fecha != null && (calendarState.fechaSeleccionada != fecha || calendarState.cargando),
+                    mensaje = (calendarState.errorLocal ?: calendarState.avisoRemoto)
+                        .takeIf { calendarState.fechaSeleccionada == fecha },
+                    cacheDesactualizada = calendarState.fechaSeleccionada == fecha &&
+                        calendarState.estadoCache == EstadoCacheCalendario.DESACTUALIZADA,
+                    mostrandoCache = calendarState.fechaSeleccionada == fecha &&
+                        calendarState.estadoCache != EstadoCacheCalendario.SIN_CONSULTA,
+                    onReintentar = calendarViewModel?.let { it::reintentar } ?: {},
+                )
+
                 // Cupo máximo
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = "Cupo máximo",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Surface(
                         shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        color = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                .padding(8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             IconButton(
-                                onClick = { if (cupos > 1) cupos-- },
+                                onClick = { editar { it.copy(cupos = (it.cupos - 1).coerceAtLeast(1)) } },
                                 modifier = Modifier.size(48.dp)
                             ) {
-                                Text(text = "-", style = MaterialTheme.typography.headlineSmall)
+                                Text(text = "−", style = MaterialTheme.typography.labelLarge)
                             }
                             Text(
                                 text = cupos.toString(),
                                 style = MaterialTheme.typography.titleMedium
                             )
                             IconButton(
-                                onClick = { cupos++ },
+                                onClick = { editar { it.copy(cupos = it.cupos + 1) } },
                                 modifier = Modifier.size(48.dp)
                             ) {
-                                Text(text = "+", style = MaterialTheme.typography.headlineSmall)
+                                Text(text = "+", style = MaterialTheme.typography.labelLarge)
                             }
                         }
                     }
                 }
-
-                HorizontalDivider()
 
                 Text(
                     text = "Acceso y ubicación",
@@ -316,26 +528,45 @@ fun CrearLobbyScreen(
                 ) {
                     FilterChip(
                         selected = !esPrivado,
-                        onClick = { esPrivado = false },
+                        onClick = {
+                            locationViewModel?.cambiarPrivacidad(false)
+                            editar { actual -> actual.copy(esPrivado = false) }
+                            mostrarCoordenadas = false
+                        },
                         label = { Text(text = "Público") },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = MaterialTheme.shapes.medium,
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
                     )
                     FilterChip(
                         selected = esPrivado,
-                        onClick = { esPrivado = true },
+                        onClick = {
+                            locationViewModel?.cambiarPrivacidad(true)
+                            editar { actual -> actual.copy(esPrivado = true) }
+                        },
                         label = { Text(text = "Privado") },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = MaterialTheme.shapes.medium,
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ),
                     )
                 }
 
-                if (esPrivado) {
+                if (esPrivado && demo) {
                     Surface(
                         shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.primaryContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Código (demo): VP-7K2M",
+                            text = "Código: VP-7K2M",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(12.dp)
@@ -355,7 +586,7 @@ fun CrearLobbyScreen(
                     )
                     Switch(
                         checked = requiereAprobacion,
-                        onCheckedChange = { requiereAprobacion = it }
+                        onCheckedChange = { editar { actual -> actual.copy(requiereAprobacion = it) } }
                     )
                 }
 
@@ -366,169 +597,323 @@ fun CrearLobbyScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                Surface(
-                    shape = MaterialTheme.shapes.medium,
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.LocationOn,
-                            contentDescription = "Punto de encuentro",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(40.dp)
-                        )
-                        Text(
-                            text = "Punto del encuentro",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(8.dp)
-                        )
-                    }
+                StaticLocationMap(
+                    imagen = if (esPrivado || lugarConfirmado == null) null else locationState.mapa,
+                    modifier = if (!demo && esPrivado) {
+                        Modifier.clickable(onClickLabel = ConfirmarUbicacion) { mostrarCoordenadas = true }
+                    } else Modifier,
+                )
+
+                CampoFormulario(nombreLugar, {
+                    editar { actual -> actual.copy(nombreLugar = it) }
+                    editarUbicacion(it)
+                }, NombreDelLugar)
+                CampoFormulario(direccion, {
+                    editar { actual -> actual.copy(direccion = it) }
+                    editarUbicacion(it)
+                }, Direccion)
+                CampoFormulario(referencia, { editar { actual -> actual.copy(referencia = it) } }, Referencia)
+
+                if (!demo && !esPrivado && locationViewModel != null) {
+                    LocationSearchContent(
+                        state = locationState,
+                        onSeleccionar = { resultado ->
+                            locationViewModel.seleccionar(resultado)
+                            val lugar = locationViewModel.uiState.value.seleccionada
+                            if (lugar != null) {
+                                editar { it.copy(nombreLugar = lugar.nombreLugar, direccion = lugar.direccion) }
+                            }
+                        },
+                        onReintentar = locationViewModel::reintentar,
+                    )
                 }
-
-                OutlinedTextField(
-                    value = nombreLugar,
-                    onValueChange = { nombreLugar = it },
-                    label = { Text(text = "Nombre del lugar") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium
-                )
-
-                OutlinedTextField(
-                    value = direccion,
-                    onValueChange = { direccion = it },
-                    label = { Text(text = "Dirección") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium
-                )
-
-                OutlinedTextField(
-                    value = referencia,
-                    onValueChange = { referencia = it },
-                    label = { Text(text = "Referencia") },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.medium
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
+                if (!demo && esPrivado && lugarConfirmado == null) {
+                    Text(IngresarCoordenadas, style = MaterialTheme.typography.bodySmall)
+                }
+                if (!demo && mostrarErrores && lugarConfirmado == null) {
+                    Text(UbicacionPendiente, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
 
                 Text(
-                    text = "Se revisará antes de publicarse.",
+                    text = if (esPrivado) "Solo entran con invitación. Se revisará antes de publicar."
+                        else "Se revisará antes de publicarse.",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                val enabled = varianteDemo != CrearLobbyVariant.VALIDACION && !isPublishing
-                Button(
-                    onClick = {
-                        intentoPublicar = true
-                        if (titulo.isBlank()) {
-                            varianteDemo = CrearLobbyVariant.VALIDACION
-                        } else if (fechaHoraFutura) {
-                            isPublishing = true
-                            onPublishSuccess()
-                        }
-                    },
-                    enabled = enabled,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    shape = MaterialTheme.shapes.medium
-                ) {
-                    Text(text = if (isPublishing || varianteDemo == CrearLobbyVariant.PUBLICANDO) "Publicando..." else "Publicar")
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
             }
         }
     }
 
-    if (mostrarFecha) {
-        val hoyUtc = LocalDate.now().aMillisUtc()
-        val pickerState = rememberDatePickerState(
-            initialSelectedDateMillis = fecha?.aMillisUtc(),
-            selectableDates = object : SelectableDates {
-                override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis >= hoyUtc
-                override fun isSelectableYear(year: Int): Boolean = year >= LocalDate.now().year
-            }
-        )
-        DatePickerDialog(
-            onDismissRequest = { mostrarFecha = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pickerState.selectedDateMillis?.let { fechaDia = it.aFechaUtc().toEpochDay() }
-                        mostrarFecha = false
-                    },
-                    enabled = pickerState.selectedDateMillis != null,
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Confirmar fecha") }
+    if (mostrarCoordenadas && esPrivado && !demo && locationViewModel != null) {
+        CoordenadasPrivadasDialog(
+            nombreLugar = nombreLugar,
+            direccion = direccion,
+            seleccion = lugarConfirmado,
+            onDismiss = { mostrarCoordenadas = false },
+            onConfirmar = { lugar ->
+                locationViewModel.cambiarPrivacidad(true)
+                if (locationViewModel.confirmarUbicacionPrivada(lugar)) mostrarCoordenadas = false
             },
-            dismissButton = {
-                TextButton(onClick = { mostrarFecha = false }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Cancelar")
-                }
-            }
-        ) {
-            DatePicker(
-                state = pickerState,
-                title = { Text("Fecha del encuentro", modifier = Modifier.padding(start = 24.dp, top = 16.dp)) }
-            )
-        }
+        )
     }
 
     if (mostrarHora) {
-        val pickerState = rememberTimePickerState(
-            initialHour = (hora ?: horaPorDefecto).hour,
-            initialMinute = (hora ?: horaPorDefecto).minute,
-            is24Hour = true
-        )
-        AlertDialog(
-            onDismissRequest = { mostrarHora = false },
-            title = { Text("Hora del encuentro") },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-                    TimePicker(state = pickerState)
-                    Text(
-                        text = "Formato de 24 horas",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+        SelectorHora(
+            hora = hora ?: horaPorDefecto,
+            onCancelar = {
+                mostrarHora = false
+                if (varianteDemo == CrearLobbyVariant.HORA) {
+                    varianteDemo = CrearLobbyVariant.DATOS
                 }
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        horaMinuto = pickerState.hour * 60 + pickerState.minute
-                        mostrarHora = false
-                    },
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Confirmar hora") }
-            },
-            dismissButton = {
-                TextButton(onClick = { mostrarHora = false }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Cancelar")
-                }
-            }
+            onConfirmar = { editar { actual -> actual.copy(horaMinuto = it) } },
         )
     }
 }
 
-@Preview(name = "Claro", showBackground = true)
-@Preview(name = "Oscuro", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CrearLobbyScreenPreview() {
-    MyApplicationTheme {
-        CrearLobbyScreen(
-            onBackClick = {},
-            onPublishSuccess = {}
-        )
+private fun SelectorFecha(
+    fecha: LocalDate?,
+    hoy: LocalDate,
+    onCancelar: () -> Unit,
+    onConfirmar: (LocalDate) -> Unit,
+) {
+    val hoyUtc = hoy.aMillisUtc()
+    val picker = rememberDatePickerState(
+        initialSelectedDateMillis = fecha?.aMillisUtc(),
+        initialDisplayedMonthMillis = (fecha ?: hoy).aMillisUtc(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis >= hoyUtc
+            override fun isSelectableYear(year: Int): Boolean = year >= hoy.year
+        },
+    )
+    val fechaElegida = picker.selectedDateMillis?.aFechaUtc()?.takeUnless { it.isBefore(hoy) }
+    ContenidoSelector(
+        titulo = "Fecha del encuentro",
+        confirmacion = "Confirmar fecha",
+        confirmarHabilitado = fechaElegida != null,
+        onConfirmar = {
+            fechaElegida?.let {
+                onConfirmar(it)
+                onCancelar()
+            }
+        },
+        onCancelar = onCancelar,
+    ) {
+        val colores = MaterialTheme.colorScheme
+        Surface(shape = MaterialTheme.shapes.large, color = colores.surface) {
+            Column {
+                Column(
+                    modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        "Seleccionar fecha",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colores.onSurfaceVariant,
+                    )
+                    if (fechaElegida != null) {
+                        Text(
+                            fechaElegida.format(formatoFechaCorta).replaceFirstChar { it.uppercase() },
+                            style = MaterialTheme.typography.headlineSmall,
+                        )
+                    }
+                }
+                DatePicker(
+                    state = picker,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = DatePickerDefaults.colors(containerColor = colores.surface),
+                    showModeToggle = false,
+                    title = null,
+                    headline = null,
+                )
+            }
+        }
     }
 }
+
+private val formatoFechaCorta = DateTimeFormatter.ofPattern("EEE, d MMM", Locale.forLanguageTag("es"))
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectorHora(
+    hora: LocalTime,
+    onCancelar: () -> Unit,
+    onConfirmar: (Int) -> Unit,
+) {
+    val pickerState = rememberTimePickerState(
+        initialHour = hora.hour,
+        initialMinute = hora.minute,
+        is24Hour = true,
+    )
+
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        title = { Text("Hora del encuentro") },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                TimePicker(state = pickerState)
+                Text(
+                    text = "Formato de 24 horas",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onConfirmar(pickerState.hour * 60 + pickerState.minute)
+                    onCancelar()
+                },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) {
+                Text("Confirmar hora")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(Cancelar)
+            }
+        },
+    )
+}
+
+@Composable
+private fun ContenidoSelector(
+    titulo: String,
+    confirmacion: String,
+    confirmarHabilitado: Boolean,
+    onConfirmar: () -> Unit,
+    onCancelar: () -> Unit,
+    contenido: @Composable () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(titulo, style = MaterialTheme.typography.titleMedium)
+        contenido()
+        Button(
+            onClick = onConfirmar,
+            enabled = confirmarHabilitado,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = FullShape,
+        ) {
+            Text(confirmacion)
+        }
+        OutlinedButton(
+            onClick = onCancelar,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = FullShape,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.primary,
+            ),
+        ) {
+            Text(Cancelar)
+        }
+    }
+}
+
+@Composable
+private fun CoordenadasPrivadasDialog(
+    nombreLugar: String,
+    direccion: String,
+    seleccion: Ubicacion?,
+    onDismiss: () -> Unit,
+    onConfirmar: (Ubicacion) -> Unit,
+) {
+    var textoLatitud by rememberSaveable { mutableStateOf(seleccion?.latitud?.toString().orEmpty()) }
+    var textoLongitud by rememberSaveable { mutableStateOf(seleccion?.longitud?.toString().orEmpty()) }
+    val latitud = textoLatitud.trim().replace(',', '.').toDoubleOrNull()
+    val longitud = textoLongitud.trim().replace(',', '.').toDoubleOrNull()
+    val coordenadas = if (latitud != null && longitud != null && coordenadasValidas(latitud, longitud)) {
+        Ubicacion(latitud, longitud, nombreLugar, direccion, "")
+    } else null
+    val datosCompletos = nombreLugar.isNotBlank() && direccion.isNotBlank()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(ConfirmarUbicacion) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(textoLatitud, { textoLatitud = it }, label = { Text(Latitud) }, singleLine = true)
+                OutlinedTextField(textoLongitud, { textoLongitud = it }, label = { Text(Longitud) }, singleLine = true)
+                Text(if (datosCompletos) CoordenadasInvalidas else CompletarUbicacion)
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = datosCompletos && coordenadas != null,
+                onClick = { coordenadas?.let(onConfirmar) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text(ConfirmarUbicacion) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 48.dp)) { Text(Cancelar) }
+        },
+    )
+}
+
+@Composable
+private fun VistaPreviaCrearLobby(variante: CrearLobbyVariant) {
+    MyApplicationTheme {
+        AuroraBackground(Modifier.fillMaxSize()) {
+            FormularioCrearLobby(
+                onBackClick = {},
+                onPublishSuccess = {},
+                varianteInicial = variante,
+                enPreview = true,
+            )
+        }
+    }
+}
+
+@Preview(name = "Datos · Claro", widthDp = 360, heightDp = 752, locale = "es-rES")
+@Preview(name = "Datos · Oscuro", widthDp = 360, heightDp = 752, locale = "es-rES", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun CrearLobbyScreenPreview() = VistaPreviaCrearLobby(CrearLobbyVariant.DATOS)
+
+@Preview(name = "Ubicación privada · Claro", widthDp = 360, heightDp = 752, locale = "es-rES")
+@Preview(name = "Ubicación privada · Oscuro", widthDp = 360, heightDp = 752, locale = "es-rES", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun CrearLobbyPrivadoPreview() = VistaPreviaCrearLobby(CrearLobbyVariant.PRIVADO)
+
+@Preview(name = "Validación · Claro", widthDp = 360, heightDp = 752, locale = "es-rES")
+@Preview(name = "Validación · Oscuro", widthDp = 360, heightDp = 752, locale = "es-rES", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun CrearLobbyValidacionPreview() = VistaPreviaCrearLobby(CrearLobbyVariant.VALIDACION)
+
+@Preview(name = "Publicando · Claro", widthDp = 360, heightDp = 752, locale = "es-rES")
+@Preview(name = "Publicando · Oscuro", widthDp = 360, heightDp = 752, locale = "es-rES", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun CrearLobbyPublicandoPreview() = VistaPreviaCrearLobby(CrearLobbyVariant.PUBLICANDO)
+
+@Preview(name = "Fecha · Claro", widthDp = 360, heightDp = 752, locale = "es-rES")
+@Preview(name = "Fecha · Oscuro", widthDp = 360, heightDp = 752, locale = "es-rES", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun CrearLobbyFechaPreview() = VistaPreviaCrearLobby(CrearLobbyVariant.FECHA)
+
+@Preview(name = "Hora · Claro", widthDp = 360, heightDp = 752, locale = "es-rES")
+@Preview(name = "Hora · Oscuro", widthDp = 360, heightDp = 752, locale = "es-rES", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun CrearLobbyHoraPreview() = VistaPreviaCrearLobby(CrearLobbyVariant.HORA)
+
+@Preview(name = "Categoría · Claro", widthDp = 360, heightDp = 752, locale = "es-rES")
+@Preview(name = "Categoría · Oscuro", widthDp = 360, heightDp = 752, locale = "es-rES", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun CrearLobbyCategoriaPreview() = VistaPreviaCrearLobby(CrearLobbyVariant.CATEGORIA)
+
+@Preview(name = "Formulario vacío · Claro", widthDp = 360, heightDp = 752, locale = "es-rES")
+@Preview(name = "Formulario vacío · Oscuro", widthDp = 360, heightDp = 752, locale = "es-rES", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun CrearLobbyVacioPreview() = VistaPreviaCrearLobby(CrearLobbyVariant.VACIO)

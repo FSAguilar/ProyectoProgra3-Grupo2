@@ -1,226 +1,510 @@
 package com.example.vamospues.ui.screens.explorar
 
 import android.content.res.Configuration
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.vamospues.Config
 import com.example.vamospues.data.FakeData
-import com.example.vamospues.model.Lobby
 import com.example.vamospues.model.estado.Activo
-import com.example.vamospues.ui.components.*
+import com.example.vamospues.ui.components.AuroraBackground
+import com.example.vamospues.ui.components.DemoEstadoSelector
+import com.example.vamospues.ui.components.EstadoVacioCard
+import com.example.vamospues.ui.components.LobbyCard
+import com.example.vamospues.ui.theme.BrandTypography
+import com.example.vamospues.ui.theme.FullShape
 import com.example.vamospues.ui.theme.MyApplicationTheme
-import java.time.format.DateTimeFormatter
+import java.time.LocalDate
 
-enum class ExplorarUiVariant {
-    CONTENIDO, SIN_RESULTADOS, CARGANDO, ERROR
-}
+private const val CrearLobby = "Crear lobby"
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExplorarScreen(
-    lobbies: List<Lobby> = FakeData.lobbies,
     onLobbyClick: (String) -> Unit,
     onCreateLobbyClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    viewModel: ExplorarViewModel? = null,
 ) {
-    var categoriaSeleccionada by remember { mutableStateOf<String?>("Fútbol") }
-    var radioSeleccionado by remember { mutableStateOf("5 km") }
-    var varianteDemo by remember { mutableStateOf(ExplorarUiVariant.CONTENIDO) }
+    val modelo = if (Config.MODO_DEMO) null else viewModel ?: viewModel(factory = ExplorarViewModel.factory(LocalContext.current))
+    var categoriaDemo by rememberSaveable { mutableStateOf<String?>("Fútbol") }
+    var radioDemo by rememberSaveable { mutableStateOf(RADIO_DEFECTO_KM) }
+    val state = modelo?.uiState?.collectAsStateWithLifecycle()?.value ?: ExplorarUiState.Cargando(categoriaDemo, radioDemo)
+    var varianteDemo by rememberSaveable { mutableStateOf<ExplorarUiVariant?>(null) }
 
-    val categorias = listOf("Fútbol", "Vóley", "Cine", "Juegos")
-    val radios = listOf("2 km", "5 km", "10 km")
-
-    // Filter public & active lobbies
-    val publicLobbies = remember(lobbies, categoriaSeleccionada) {
-        lobbies.filter { lobby ->
-            val esPublicoActivo = lobby.esPublico() && lobby.estadoActual is Activo
-            val coincideCategoria = categoriaSeleccionada == null ||
-                    lobby.categoria.nombre.equals(categoriaSeleccionada, ignoreCase = true)
-            esPublicoActivo && coincideCategoria
-        }
+    val estadoMostrado = if (Config.MODO_DEMO) {
+        aplicarVarianteDemo(state, varianteDemo ?: ExplorarUiVariant.CONTENIDO)
+    } else {
+        state
     }
 
-    val effectiveVariant = if (varianteDemo == ExplorarUiVariant.CONTENIDO && publicLobbies.isEmpty()) {
-        ExplorarUiVariant.SIN_RESULTADOS
-    } else {
-        varianteDemo
+    ExplorarScreen(
+        state = estadoMostrado,
+        onCategoriaSelected = { categoria ->
+            varianteDemo = null
+            if (modelo == null) categoriaDemo = categoria.takeUnless { it == categoriaDemo }
+            else modelo.alternarCategoria(categoria)
+        },
+        onRadioSelected = { radioKm ->
+            varianteDemo = null
+            if (modelo == null) radioDemo = radioKm else modelo.seleccionarRadioKm(radioKm)
+        },
+        onLobbyClick = onLobbyClick,
+        onCreateLobbyClick = onCreateLobbyClick,
+        onReintentar = {
+            varianteDemo = null
+            modelo?.reintentar()
+        },
+        modifier = modifier,
+        selectorDemo = if (Config.MODO_DEMO) {
+            {
+                val actual = varianteDemo ?: when (estadoMostrado) {
+                    is ExplorarUiState.Cargando -> ExplorarUiVariant.CARGANDO
+                    is ExplorarUiState.Error -> ExplorarUiVariant.ERROR
+                    is ExplorarUiState.SinResultados -> ExplorarUiVariant.SIN_RESULTADOS
+                    is ExplorarUiState.Contenido -> ExplorarUiVariant.CONTENIDO
+                }
+                DemoEstadoSelector(
+                    estados = ExplorarUiVariant.entries.map { it.etiqueta },
+                    estadoActual = actual.etiqueta,
+                    onEstadoSelected = { etiqueta ->
+                        varianteDemo = ExplorarUiVariant.entries.first { it.etiqueta == etiqueta }
+                    },
+                )
+            }
+        } else null,
+    )
+}
+
+@Composable
+fun ExplorarScreen(
+    state: ExplorarUiState,
+    onCategoriaSelected: (String) -> Unit,
+    onRadioSelected: (Int) -> Unit,
+    onLobbyClick: (String) -> Unit,
+    onCreateLobbyClick: () -> Unit,
+    onReintentar: () -> Unit,
+    modifier: Modifier = Modifier,
+    selectorDemo: (@Composable () -> Unit)? = null,
+) {
+    val colores = MaterialTheme.colorScheme
+    val mostrarCrear = state is ExplorarUiState.Contenido || state is ExplorarUiState.SinResultados
+    val categorias = when (state) {
+        is ExplorarUiState.Contenido -> state.categorias
+        is ExplorarUiState.SinResultados -> state.categorias
+        else -> CATEGORIAS_EXPLORAR_DEFECTO
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(text = "VamosPues") },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.primary
-                )
-            )
-        },
+        modifier = modifier,
+        containerColor = Color.Transparent,
+        contentColor = colores.onSurface,
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onCreateLobbyClick,
-                icon = { Icon(Icons.Rounded.Add, contentDescription = "Crear lobby") },
-                text = { Text(text = "Crear lobby") },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = MaterialTheme.shapes.medium
-            )
-        },
-        modifier = modifier
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            if (Config.MODO_DEMO) {
-                DemoEstadoSelector(
-                    estados = listOf("Contenido", "Sin resultados", "Cargando", "Error"),
-                    estadoActual = when (varianteDemo) {
-                        ExplorarUiVariant.CONTENIDO -> "Contenido"
-                        ExplorarUiVariant.SIN_RESULTADOS -> "Sin resultados"
-                        ExplorarUiVariant.CARGANDO -> "Cargando"
-                        ExplorarUiVariant.ERROR -> "Error"
-                    },
-                    onEstadoSelected = { estado ->
-                        varianteDemo = when (estado) {
-                            "Contenido" -> ExplorarUiVariant.CONTENIDO
-                            "Sin resultados" -> ExplorarUiVariant.SIN_RESULTADOS
-                            "Cargando" -> ExplorarUiVariant.CARGANDO
-                            else -> ExplorarUiVariant.ERROR
-                        }
-                    }
-                )
+            if (mostrarCrear) {
+                Button(
+                    onClick = onCreateLobbyClick,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    shape = FullShape,
+                ) {
+                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(CrearLobby)
+                }
             }
-
-            when (effectiveVariant) {
-                ExplorarUiVariant.CARGANDO -> {
-                    PantallaCargando(mensaje = "Buscando lobbies cercanos...")
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            selectorDemo?.invoke()
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 12.dp,
+                    bottom = if (mostrarCrear) 80.dp else 16.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                item {
+                    EncabezadoExplorar()
                 }
-                ExplorarUiVariant.ERROR -> {
-                    PantallaError(
-                        titulo = "No pudimos cargar",
-                        mensaje = "Revisa tu conexión y vuelve a intentarlo.",
-                        textoReintentar = "Reintentar",
-                        onReintentarClick = { varianteDemo = ExplorarUiVariant.CONTENIDO }
-                    )
-                }
-                ExplorarUiVariant.SIN_RESULTADOS -> {
-                    PantallaVacia(
-                        titulo = "Sin lobbies cerca",
-                        mensaje = "No hay planes con estos filtros. Prueba un radio de 10 km.",
-                        textoBoton = "Crear lobby",
-                        onBotonClick = onCreateLobbyClick
-                    )
-                }
-                ExplorarUiVariant.CONTENIDO -> {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
-                        contentPadding = PaddingValues(vertical = 16.dp)
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        item {
-                            Text(
-                                text = "Encuentra tu próximo plan",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            // Category filter chips
-                            Row(
-                                modifier = Modifier
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                categorias.forEach { cat ->
-                                    FilterChip(
-                                        selected = categoriaSeleccionada.equals(cat, ignoreCase = true),
-                                        onClick = {
-                                            categoriaSeleccionada = if (categoriaSeleccionada.equals(cat, ignoreCase = true)) null else cat
-                                        },
-                                        label = { Text(text = cat) }
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(12.dp))
-
-                            // Radius selector row
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                radios.forEach { radio ->
-                                    FilterChip(
-                                        selected = radioSeleccionado == radio,
-                                        onClick = { radioSeleccionado = radio },
-                                        label = { Text(text = radio) }
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(16.dp))
-
-                            Text(
-                                text = "CERCA DE TI · SOLO LOBBIES PÚBLICOS",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.outline
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                        }
-
-                        items(publicLobbies) { lobby ->
-                            val formatter = DateTimeFormatter.ofPattern("HH:mm")
-                            val fechaStr = lobby.fechaHora.format(formatter)
-                            val subtitulo = "${lobby.categoria.nombre} · Hoy, $fechaStr"
-                            val distanciaDemo = if (lobby.id == "lobby-1") "1,2 km" else "3,4 km"
-                            val ubicacionTexto = "${lobby.ubicacion.nombreLugar} · $distanciaDemo"
-                            val cuposOcupados = lobby.cupoMaximo - lobby.cuposDisponibles()
-                            val cuposTexto = "Quedan ${lobby.cuposDisponibles()} lugares · $cuposOcupados/${lobby.cupoMaximo}"
-                            val cuposProgress = cuposOcupados.toFloat() / lobby.cupoMaximo.toFloat()
-
-                            LobbyCard(
-                                titulo = lobby.titulo,
-                                subtitulo = subtitulo,
-                                ubicacionTexto = ubicacionTexto,
-                                cuposTexto = cuposTexto,
-                                cuposProgress = cuposProgress,
-                                nivelTexto = lobby.nivel.name.lowercase()
-                                    .replaceFirstChar { it.uppercase() },
-                                onClick = { onLobbyClick(lobby.id) }
+                        categorias.forEach { nombre ->
+                            FiltroExplorar(
+                                etiqueta = nombre,
+                                seleccionado = nombre == state.categoriaSeleccionada,
+                                onClick = { onCategoriaSelected(nombre) },
+                                modifier = Modifier.weight(1f),
+                                conBorde = true,
                             )
                         }
                     }
+                }
+                item {
+                    Surface(shape = FullShape, color = colores.surface) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(4.dp).selectableGroup(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            RADIOS_KM_DISPONIBLES.forEach { radioKm ->
+                                FiltroExplorar(
+                                    etiqueta = "$radioKm km",
+                                    seleccionado = radioKm == state.radioKmSeleccionado,
+                                    onClick = { onRadioSelected(radioKm) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                when (state) {
+                    is ExplorarUiState.Contenido -> {
+                        item {
+                            val subtituloOrigen = if (state.tieneOrigenUbicacion) {
+                                "CERCA DE TI  ·  SOLO LOBBIES PÚBLICOS"
+                            } else {
+                                "SOLO LOBBIES PÚBLICOS  ·  SIN ORIGEN DE UBICACIÓN"
+                            }
+                            Text(
+                                subtituloOrigen,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colores.onSurface,
+                            )
+                        }
+                        items(state.lobbies, key = { it.id }) { lobby ->
+                            TarjetaExplorar(
+                                lobby = lobby,
+                                fechaReferencia = state.fechaReferencia,
+                                onClick = { onLobbyClick(lobby.id) },
+                            )
+                        }
+                    }
+                    is ExplorarUiState.SinResultados -> item {
+                        val mensajeVacio = if (state.tieneOrigenUbicacion) {
+                            "No hay planes con estos filtros. Prueba un radio mayor."
+                        } else {
+                            "No hay planes públicos activos para los filtros seleccionados."
+                        }
+                        EstadoVacioCard(
+                            titulo = "Sin lobbies cerca",
+                            mensaje = mensajeVacio,
+                        )
+                    }
+                    is ExplorarUiState.Cargando -> item { CargandoExplorar() }
+                    is ExplorarUiState.Error -> item { ErrorExplorar(onReintentar) }
                 }
             }
         }
     }
 }
 
-@Preview(name = "Contenido Claro", showBackground = true)
-@Preview(name = "Contenido Oscuro", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true)
-@Composable
-fun ExplorarScreenPreview() {
-    MyApplicationTheme {
-        ExplorarScreen(
-            onLobbyClick = {},
-            onCreateLobbyClick = {}
+private fun aplicarVarianteDemo(
+    base: ExplorarUiState,
+    variante: ExplorarUiVariant,
+): ExplorarUiState {
+    val hoyDemo = LocalDate.of(2026, 12, 4)
+    val lobbiesDemo = FakeData.lobbies
+        .filter { it.esPublico() && it.estadoActual is Activo }
+        .mapIndexed { indice, lobby ->
+            val distancia = if (indice == 0) 1200.0 else 3400.0
+            ExplorarLobbyItem(
+                id = lobby.id,
+                titulo = lobby.titulo,
+                categoriaNombre = lobby.categoria.nombre,
+                fechaHora = lobby.fechaHora,
+                nombreLugar = lobby.ubicacion.nombreLugar,
+                cuposDisponibles = lobby.cuposDisponibles(),
+                cupoMaximo = lobby.cupoMaximo,
+                nivelTexto = lobby.nivel.name.lowercase().replaceFirstChar { it.uppercase() },
+                distanciaMetros = distancia,
+                distanciaTexto = formatearDistancia(distancia),
+            )
+        }
+        .filter {
+            (base.categoriaSeleccionada == null || it.categoriaNombre == base.categoriaSeleccionada) &&
+                (it.distanciaMetros ?: 0.0) <= base.radioKmSeleccionado * 1000
+        }
+    if (lobbiesDemo.isEmpty() && variante in setOf(ExplorarUiVariant.CONTENIDO, ExplorarUiVariant.PARTICIPANDO)) {
+        return ExplorarUiState.SinResultados(CATEGORIAS_EXPLORAR_DEFECTO, base.categoriaSeleccionada,
+            base.radioKmSeleccionado, tieneOrigenUbicacion = true)
+    }
+    return when (variante) {
+        ExplorarUiVariant.CONTENIDO -> ExplorarUiState.Contenido(
+            lobbies = lobbiesDemo,
+            categorias = CATEGORIAS_EXPLORAR_DEFECTO,
+            categoriaSeleccionada = base.categoriaSeleccionada,
+            radioKmSeleccionado = base.radioKmSeleccionado,
+            tieneOrigenUbicacion = true,
+            fechaReferencia = hoyDemo,
+        )
+        ExplorarUiVariant.PARTICIPANDO -> ExplorarUiState.Contenido(
+            lobbies = lobbiesDemo.mapIndexed { index, item ->
+                if (index == 0 && item.cuposDisponibles > 0) {
+                    item.copy(cuposDisponibles = item.cuposDisponibles - 1)
+                } else {
+                    item
+                }
+            },
+            categorias = CATEGORIAS_EXPLORAR_DEFECTO,
+            categoriaSeleccionada = base.categoriaSeleccionada,
+            radioKmSeleccionado = base.radioKmSeleccionado,
+            tieneOrigenUbicacion = true,
+            fechaReferencia = hoyDemo,
+        )
+        ExplorarUiVariant.SIN_RESULTADOS -> ExplorarUiState.SinResultados(
+            categorias = CATEGORIAS_EXPLORAR_DEFECTO,
+            categoriaSeleccionada = base.categoriaSeleccionada,
+            radioKmSeleccionado = base.radioKmSeleccionado,
+            tieneOrigenUbicacion = false,
+        )
+        ExplorarUiVariant.CARGANDO -> ExplorarUiState.Cargando(
+            categoriaSeleccionada = base.categoriaSeleccionada,
+            radioKmSeleccionado = base.radioKmSeleccionado,
+        )
+        ExplorarUiVariant.ERROR -> ExplorarUiState.Error(
+            mensaje = "No pudimos cargar",
+            categoriaSeleccionada = base.categoriaSeleccionada,
+            radioKmSeleccionado = base.radioKmSeleccionado,
         )
     }
 }
+
+@Composable
+private fun EncabezadoExplorar() {
+    val colores = MaterialTheme.colorScheme
+    Column {
+        Text(
+            text = buildAnnotatedString {
+                append("vamos")
+                withStyle(SpanStyle(color = colores.primary)) { append("pues.") }
+            },
+            style = BrandTypography,
+            color = colores.onSurface,
+        )
+        Spacer(Modifier.height(28.dp))
+        Text(
+            "VAMOSPUES · CERCA DE TI",
+            style = MaterialTheme.typography.labelSmall,
+            color = colores.onSurface,
+        )
+        Spacer(Modifier.height(4.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(
+                "Un buen día\npara un plan",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.headlineLarge,
+                color = colores.onSurface,
+            )
+            Icon(
+                Icons.Outlined.StarBorder,
+                contentDescription = null,
+                modifier = Modifier.padding(top = 12.dp, end = 16.dp).size(24.dp),
+                tint = colores.secondary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FiltroExplorar(
+    etiqueta: String,
+    seleccionado: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    conBorde: Boolean = false,
+) {
+    val colores = MaterialTheme.colorScheme
+    val forma = if (conBorde) MaterialTheme.shapes.medium else FullShape
+    Surface(
+        modifier = modifier,
+        shape = forma,
+        color = if (seleccionado) colores.primaryContainer else colores.surface,
+        contentColor = if (seleccionado) colores.onPrimaryContainer else colores.onSurface,
+        border = if (conBorde && !seleccionado) BorderStroke(1.dp, colores.outline) else null,
+    ) {
+        Box(
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .selectable(selected = seleccionado, onClick = onClick, role = Role.RadioButton)
+                .padding(horizontal = 4.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(etiqueta, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun TarjetaExplorar(
+    lobby: ExplorarLobbyItem,
+    fechaReferencia: LocalDate,
+    onClick: () -> Unit,
+) {
+    val disponibles = lobby.cuposDisponibles.coerceAtLeast(0)
+    val ocupados = (lobby.cupoMaximo - disponibles).coerceAtLeast(0)
+    val etiquetaCupos = when (disponibles) {
+        0 -> "Completo"
+        1 -> "Queda 1 lugar"
+        else -> "Quedan $disponibles lugares"
+    }
+
+    LobbyCard(
+        titulo = lobby.titulo,
+        subtitulo = "${lobby.categoriaNombre} · ${formatearFechaLobby(lobby.fechaHora, fechaReferencia)}",
+        ubicacionTexto = "${lobby.nombreLugar} · ${lobby.distanciaTexto}",
+        cuposTexto = "$etiquetaCupos · $ocupados/${lobby.cupoMaximo}",
+        cuposProgress = ocupados.toFloat() / lobby.cupoMaximo.coerceAtLeast(1),
+        nivelTexto = lobby.nivelTexto,
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun CargandoExplorar() {
+    val colores = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        LinearProgressIndicator(
+            modifier = Modifier.fillMaxWidth().height(4.dp).clip(FullShape),
+            trackColor = colores.surfaceContainer,
+        )
+        Text("Buscando lobbies cercanos...", style = MaterialTheme.typography.bodyMedium)
+        repeat(2) {
+            Surface(shape = MaterialTheme.shapes.large, color = colores.surfaceContainer) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Spacer(Modifier.fillMaxWidth(0.76f).height(16.dp).background(colores.surfaceContainerHigh, FullShape))
+                    Spacer(Modifier.fillMaxWidth(0.57f).height(12.dp).background(colores.surfaceContainerHigh, FullShape))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ErrorExplorar(onReintentar: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Icon(
+                    Icons.Outlined.ErrorOutline,
+                    contentDescription = null,
+                    modifier = Modifier.size(48.dp),
+                    tint = MaterialTheme.colorScheme.error,
+                )
+                Text("No pudimos cargar", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                Text(
+                    "Revisa tu conexión y vuelve a intentarlo.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        Button(
+            onClick = onReintentar,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = FullShape,
+        ) {
+            Text("Reintentar")
+        }
+    }
+}
+
+@Composable
+private fun VistaPreviaExplorar(variante: ExplorarUiVariant) {
+    val estado = aplicarVarianteDemo(ExplorarUiState.Cargando("Fútbol", 5), variante)
+    MyApplicationTheme {
+        AuroraBackground(Modifier.fillMaxSize()) {
+            ExplorarScreen(
+                state = estado,
+                onCategoriaSelected = {},
+                onRadioSelected = {},
+                onLobbyClick = {},
+                onCreateLobbyClick = {},
+                onReintentar = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Contenido · Light", widthDp = 360, heightDp = 680)
+@Preview(name = "Contenido · Dark", widthDp = 360, heightDp = 680, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun ExplorarScreenPreview() = VistaPreviaExplorar(ExplorarUiVariant.CONTENIDO)
+
+@Preview(name = "Sin resultados · Light", widthDp = 360, heightDp = 680)
+@Preview(name = "Sin resultados · Dark", widthDp = 360, heightDp = 680, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ExplorarSinResultadosPreview() = VistaPreviaExplorar(ExplorarUiVariant.SIN_RESULTADOS)
+
+@Preview(name = "Cargando · Light", widthDp = 360, heightDp = 680)
+@Preview(name = "Cargando · Dark", widthDp = 360, heightDp = 680, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ExplorarCargandoPreview() = VistaPreviaExplorar(ExplorarUiVariant.CARGANDO)
+
+@Preview(name = "Error · Light", widthDp = 360, heightDp = 680)
+@Preview(name = "Error · Dark", widthDp = 360, heightDp = 680, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ExplorarErrorPreview() = VistaPreviaExplorar(ExplorarUiVariant.ERROR)
+
+@Preview(name = "Participando · Light", widthDp = 360, heightDp = 680)
+@Preview(name = "Participando · Dark", widthDp = 360, heightDp = 680, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ExplorarParticipandoPreview() = VistaPreviaExplorar(ExplorarUiVariant.PARTICIPANDO)

@@ -13,6 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,12 +25,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.vamospues.ui.components.AuroraBackground
 import com.example.vamospues.ui.theme.MyApplicationTheme
 
 @Composable
@@ -38,71 +41,102 @@ fun NavGraph() {
     val entradaActual by navController.currentBackStackEntryAsState()
     val rutaActual = entradaActual?.destination?.route
 
-    Scaffold(
-        bottomBar = {
-            if (destinosInferiores.any { it.ruta == rutaActual }) {
-                NavigationBar {
-                    destinosInferiores.forEach { destino ->
-                        NavigationBarItem(
-                            selected = destino.ruta == rutaActual,
-                            onClick = {
-                                navController.navigate(destino.ruta) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
+    AuroraBackground(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            bottomBar = {
+                if (destinosInferiores.any { it.ruta == rutaActual }) {
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ) {
+                        destinosInferiores.forEach { destino ->
+                            val selected = destino.ruta == rutaActual
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    navController.navigate(destino.ruta) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
                                     }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = { Icon(destino.icono, contentDescription = destino.etiqueta) },
-                            label = { Text(destino.etiqueta) },
-                        )
+                                },
+                                icon = {
+                                    Icon(
+                                        destino.icono,
+                                        contentDescription = destino.etiqueta,
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        destino.etiqueta,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                ),
+                            )
+                        }
                     }
                 }
+            },
+        ) { padding ->
+            NavHost(
+                navController = navController,
+                startDestination = Rutas.EXPLORAR,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .consumeWindowInsets(padding),
+            ) {
+                explorarGraph(
+                    onCrearLobby = { navController.navigate(Rutas.CREAR_LOBBY) },
+                    onDetalle = { navController.navigate(Rutas.detalle(it)) },
+                )
+                misLobbiesGraph(
+                    onDetalle = { navController.navigate(Rutas.detalle(it)) },
+                    onExplorar = {
+                        if (!navController.popBackStack(Rutas.EXPLORAR, inclusive = false)) {
+                            navController.navigate(Rutas.EXPLORAR)
+                        }
+                    },
+                )
+                chatGraph()
+                perfilGraph(onAdmin = { navController.navigate(Rutas.ADMIN) })
+                crearLobbyGraph(
+                    onModeracion = { argumento ->
+                        navController.navigate(Rutas.moderacion(argumento)) {
+                            if (!com.example.vamospues.Config.MODO_DEMO) popUpTo(Rutas.CREAR_LOBBY) { inclusive = true }
+                        }
+                    },
+                    onVolver = { navController.navigateUp() },
+                )
+                moderacionGraph(
+                    onVolverExplorar = { navController.popBackStack(Rutas.EXPLORAR, inclusive = false) },
+                    onVerLobby = { lobbyId ->
+                        navController.navigate(Rutas.detalle(lobbyId)) { popUpTo(Rutas.EXPLORAR) }
+                    },
+                    onEditarLobby = {
+                        if (!navController.popBackStack(Rutas.CREAR_LOBBY, inclusive = false)) {
+                            navController.navigate(Rutas.CREAR_LOBBY)
+                        }
+                    },
+                    onVolver = { navController.navigateUp() },
+                )
+                detalleGraph(
+                    onCheckIn = { navController.navigate(Rutas.checkin(it)) },
+                    onVolver = { navController.navigateUp() },
+                )
+                checkInGraph(onVolver = { navController.navigateUp() })
+                adminGraph()
             }
-        },
-    ) { padding ->
-        NavHost(
-            navController = navController,
-            startDestination = Rutas.EXPLORAR,
-            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
-        ) {
-            explorarGraph(
-                onCrearLobby = { navController.navigate(Rutas.CREAR_LOBBY) },
-                onDetalle = { navController.navigate(Rutas.detalle(it)) },
-            )
-            misLobbiesGraph(
-                onDetalle = { navController.navigate(Rutas.detalle(it)) },
-                onExplorar = {
-                    if (!navController.popBackStack(Rutas.EXPLORAR, inclusive = false)) {
-                        navController.navigate(Rutas.EXPLORAR)
-                    }
-                },
-            )
-            chatGraph()
-            perfilGraph(onAdmin = { navController.navigate(Rutas.ADMIN) })
-            crearLobbyGraph(
-                onModeracion = { navController.navigate(Rutas.moderacion(it)) },
-                onVolver = { navController.navigateUp() },
-            )
-            moderacionGraph(
-                onVolverExplorar = { navController.popBackStack(Rutas.EXPLORAR, inclusive = false) },
-                onVerLobby = { lobbyId ->
-                    navController.navigate(Rutas.detalle(lobbyId)) { popUpTo(Rutas.EXPLORAR) }
-                },
-                onEditarLobby = {
-                    if (!navController.popBackStack(Rutas.CREAR_LOBBY, inclusive = false)) {
-                        navController.navigate(Rutas.CREAR_LOBBY)
-                    }
-                },
-                onVolver = { navController.navigateUp() },
-            )
-            detalleGraph(
-                onCheckIn = { navController.navigate(Rutas.checkin(it)) },
-                onVolver = { navController.navigateUp() },
-            )
-            checkInGraph()
-            adminGraph()
         }
     }
 }
@@ -113,7 +147,10 @@ internal fun DestinoProvisional(
     contenido: @Composable ColumnScope.() -> Unit = {},
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(titulo, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)

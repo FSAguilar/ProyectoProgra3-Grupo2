@@ -1,0 +1,23 @@
+{
+  "latitude": -16.55536,
+  "longitude": -68.12201,
+  "generationtime_ms": 0.13494491577148438,
+  "utc_offset_seconds": -14400,
+  "timezone": "America/La_Paz",
+  "timezone_abbreviation": "GMT-4",
+  "elevation": 3645.0,
+  "hourly_units": {
+    "time": "iso8601",
+    "temperature_2m": "°C",
+    "precipitation_probability": "%",
+    "weather_code": "wmo code",
+    "wind_speed_10m": "km/h"
+  },
+  "hourly": {
+    "time": ["2026-12-03T19:00", "2026-12-03T17:00", "2026-12-03T18:00"],
+    "temperature_2m": [9.4, 12.1, 10.8],
+    "precipitation_probability": [35, 10, 20],
+    "weather_code": [61, 2, 3],
+    "wind_speed_10m": [7.2, 14.5, 11.0]
+  }
+}
