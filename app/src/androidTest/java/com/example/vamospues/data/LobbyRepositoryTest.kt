@@ -6,7 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.vamospues.data.lobbies.AutoridadModeracionPorRol
-import com.example.vamospues.data.lobbies.IdentidadLocalDao
+import com.example.vamospues.data.local.lobby.IdentidadLocalDao
 import com.example.vamospues.data.lobbies.SolicitudCrearLobby
 import com.example.vamospues.data.local.VamosPuesDatabase
 import com.example.vamospues.data.local.lobby.LobbyEntity
