@@ -3,9 +3,9 @@
 
     <style name="Theme.MyApplication" parent="android:Theme.Material.Light.NoActionBar" />
 
-    <!-- Splash al abrir la app: logo de VamosPues sobre el crema de la marca. -->
+    <!-- Splash al abrir la app. -->
     <style name="Theme.MyApplication.Starting" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
+        <item name="windowSplashScreenBackground">@color/splash_screen_background</item>
         <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
         <item name="postSplashScreenTheme">@style/Theme.MyApplication</item>
     </style>
