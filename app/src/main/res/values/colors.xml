@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Crema del logo de VamosPues: fondo del icono adaptativo y del splash. -->
+    <!-- Crema del logo de VamosPues: fondo del icono adaptativo. -->
     <color name="ic_launcher_background">#FFFDEFE2</color>
+    <!-- Fondo de la pantalla splash (#F5F5F5) -->
+    <color name="splash_screen_background">#FFF5F5F5</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 </resources>
