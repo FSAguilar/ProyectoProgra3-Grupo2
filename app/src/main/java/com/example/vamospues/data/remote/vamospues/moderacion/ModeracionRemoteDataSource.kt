@@ -6,7 +6,7 @@ import com.example.vamospues.data.remote.vamospues.common.ApiCallResult
 import com.example.vamospues.data.remote.vamospues.common.DecisionDto
 
 class ModeracionRemoteDataSource(private val service: ModeracionApiService) {
-    suspend fun listarPendientes(usuarioId: String): ApiCallResult<List<LobbyPendienteDto>> =
+    suspend fun listarPendientes(usuarioId: String): ApiCallResult<List<LobbyPendienteDto?>> =
         ApiCallExecutor.execute { service.listarPendientes(usuarioId) }
 
     suspend fun revisarLobby(

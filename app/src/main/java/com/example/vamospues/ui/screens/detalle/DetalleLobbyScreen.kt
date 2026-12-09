@@ -83,7 +83,7 @@ private data class PresentacionAccion(
 private fun presentacion(lobby: DetalleLobbyUi, accion: AccionDetalle): PresentacionAccion {
     val visibles = participantesVisibles(lobby, accion).count { it.estadoTexto == "Confirmado" }
     val restantes = lobby.confirmados - visibles
-    val confirmadosExtra = if (restantes > 0) {
+    val confirmadosExtra = if (lobby.participantes != null && restantes > 0) {
         "+$restantes participantes confirmados"
     } else {
         "${lobby.confirmados} participantes confirmados"
@@ -299,6 +299,15 @@ private fun DetalleContenido(
                 text = "$disponibilidad · ${lobby.confirmados}/${lobby.cupoMaximo}",
                 progress = lobby.confirmados.toFloat() / lobby.cupoMaximo.coerceAtLeast(1),
             )
+        }
+        mensajeListadoParticipantes(lobby)?.let { mensaje ->
+            item {
+                Text(
+                    text = mensaje,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         items(participantesVisibles(lobby, accion)) { participante ->
             ParticipanteItem(nombre = participante.nombre, estadoTexto = participante.estadoTexto)

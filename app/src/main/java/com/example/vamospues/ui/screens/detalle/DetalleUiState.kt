@@ -46,7 +46,7 @@ data class DetalleLobbyUi(
     val referencia: String,
     val confirmados: Int,
     val cupoMaximo: Int,
-    val participantes: List<ParticipanteUi>,
+    val participantes: List<ParticipanteUi>?,
     val nombreUsuarioActual: String,
 ) {
     val cuposDisponibles: Int get() = (cupoMaximo - confirmados).coerceAtLeast(0)
@@ -158,12 +158,20 @@ fun validarElegibilidadAccion(
 
 /** Participantes mostrados como extracto: tres filas, o la solicitud propia en la variante Pendiente. */
 fun participantesVisibles(lobby: DetalleLobbyUi, accion: AccionDetalle): List<ParticipanteUi> {
-    val confirmados = lobby.participantes.filter { it.estadoTexto == TextoConfirmado }
-    return if (accion == AccionDetalle.PENDIENTE) {
-        confirmados.take(2) + ParticipanteUi(lobby.nombreUsuarioActual, TextoPendiente)
-    } else {
-        lobby.participantes.take(3)
+    val lista = lobby.participantes ?: return emptyList()
+    if (accion != AccionDetalle.PENDIENTE) return lista.take(3)
+
+    val confirmados = lista.filter { it.estadoTexto == TextoConfirmado }
+    val solicitudPropia = lista.firstOrNull {
+        it.nombre == lobby.nombreUsuarioActual && it.estadoTexto == TextoPendiente
     }
+    return confirmados.take(2) + listOfNotNull(solicitudPropia)
+}
+
+internal fun mensajeListadoParticipantes(lobby: DetalleLobbyUi): String? = when {
+    lobby.participantes == null -> "Lista de participantes no disponible."
+    lobby.participantes.isEmpty() -> "No hay participantes visibles."
+    else -> null
 }
 
 private val formatoHora = DateTimeFormatter.ofPattern("HH:mm")

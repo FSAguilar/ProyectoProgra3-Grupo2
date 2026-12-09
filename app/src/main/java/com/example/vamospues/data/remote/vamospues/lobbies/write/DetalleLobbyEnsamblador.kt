@@ -7,7 +7,6 @@ import com.example.vamospues.data.remote.vamospues.common.ApiData
 import com.example.vamospues.data.remote.vamospues.common.ApiFailureKind
 import com.example.vamospues.data.remote.vamospues.usuarios.UsuariosRemoteDataSource
 import com.example.vamospues.model.DetalleLobbyRemoto
-import com.example.vamospues.model.ParticipanteVisible
 
 class DetalleLobbyEnsamblador(
     private val lobbyLecturas: LobbyLecturas,
@@ -50,17 +49,15 @@ class DetalleLobbyEnsamblador(
             }
         }
 
-        val participantes: List<ParticipanteVisible>? = when (
+        val participantes = when (
             val resultadoPart = participacionComandos.listarParticipaciones(lobbyId, usuarioId)
         ) {
             is ApiCallResult.Success -> resultadoPart.data.payload
-            is ApiCallResult.Failure -> baseDetalle.participantesVisibles
+            is ApiCallResult.Failure -> null
         }
 
-        val detalleEnsamblado = DetalleLobbyRemoto(
+        val detalleEnsamblado = baseDetalle.copy(
             resumen = resumen,
-            direccion = baseDetalle.direccion,
-            referencia = baseDetalle.referencia,
             participantesVisibles = participantes,
         )
 

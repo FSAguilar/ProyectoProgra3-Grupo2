@@ -1,11 +1,10 @@
 package com.example.vamospues.data.remote.vamospues.lobbies.read
 
 import com.example.vamospues.data.remote.vamospues.common.ApiCallResult
-import com.example.vamospues.data.remote.vamospues.common.ApiData
 import com.example.vamospues.data.remote.vamospues.common.ApiFailureKind
 import com.example.vamospues.model.DetalleLobbyRemoto
 import com.example.vamospues.util.Resultado
-import java.time.DateTimeException
+import com.example.vamospues.data.remote.vamospues.common.validarYMapear
 
 internal const val CODIGO_OK = "OK"
 internal const val CODIGO_LOBBY_NOT_FOUND = "LOBBY_NOT_FOUND"
@@ -16,30 +15,7 @@ internal const val CODIGO_LOBBY_NOT_FOUND = "LOBBY_NOT_FOUND"
  * conservando el estado HTTP; los fallos de transporte o de negocio se propagan sin cambios.
  */
 internal fun <D, T> ApiCallResult<D>.mapearLectura(transformar: (D) -> T): ApiCallResult<T> =
-    when (this) {
-        is ApiCallResult.Failure -> this
-        is ApiCallResult.Success -> {
-            val payload = data.payload
-            if (httpStatus != 200 || data.code != CODIGO_OK || payload == null) {
-                errorDeContrato()
-            } else {
-                try {
-                    ApiCallResult.Success(
-                        httpStatus,
-                        ApiData(true, data.code, data.message, transformar(payload)),
-                        metadata,
-                    )
-                } catch (_: IllegalArgumentException) {
-                    errorDeContrato()
-                } catch (_: DateTimeException) {
-                    errorDeContrato()
-                }
-            }
-        }
-    }
-
-private fun ApiCallResult.Success<*>.errorDeContrato() =
-    ApiCallResult.Failure(ApiFailureKind.INVALID_JSON, httpStatus, metadata = metadata)
+    validarYMapear(200, CODIGO_OK, transformar)
 
 /** 404 de negocio `LOBBY_NOT_FOUND`: lobby inexistente o no visible para el actor. */
 fun ApiCallResult<*>.esLobbyNoEncontrado(): Boolean =

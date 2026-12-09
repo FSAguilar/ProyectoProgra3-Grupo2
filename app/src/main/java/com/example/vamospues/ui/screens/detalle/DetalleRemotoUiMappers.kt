@@ -36,7 +36,7 @@ fun detalleLobbyUi(
         cupoMaximo = resumen.cupoMaximo,
         participantes = detalle.participantesVisibles?.map {
             ParticipanteUi(it.nombre ?: "Participante", textoEstadoParticipacion(it.estado))
-        } ?: emptyList(),
+        },
         nombreUsuarioActual = nombreUsuarioActual,
     )
 }
