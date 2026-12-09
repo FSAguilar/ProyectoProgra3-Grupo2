@@ -18,6 +18,8 @@ import com.example.vamospues.model.estado.PendienteModeracion
 import com.example.vamospues.ui.screens.detalle.AccionDetalle
 import com.example.vamospues.ui.screens.detalle.accionPorDefecto
 import com.example.vamospues.ui.screens.detalle.detalleLobbyUi
+import com.example.vamospues.ui.screens.detalle.mensajeListadoParticipantes
+import com.example.vamospues.ui.screens.detalle.participantesVisibles
 import com.example.vamospues.ui.screens.detalle.validarElegibilidadAccion
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -91,12 +93,10 @@ class DetalleLobbyRemotoTest {
             override suspend fun listarMisLobbies(usuarioId: String): ApiCallResult<List<ResumenLobby>> = ApiCallResult.Success(200, ApiData(true, "OK", "", emptyList()), null)
         }
 
+        var resultadoPart: ApiCallResult<List<ParticipanteVisible>> =
+            ApiCallResult.Success(200, ApiData(true, "OK", "", detallePrueba.participantesVisibles), null)
         val fakedParticipaciones = object : ParticipacionComandos {
-            override suspend fun listarParticipaciones(lobbyId: String, usuarioId: String) = ApiCallResult.Success(
-                200,
-                ApiData(true, "OK", "", detallePrueba.participantesVisibles!!),
-                null,
-            )
+            override suspend fun listarParticipaciones(lobbyId: String, usuarioId: String) = resultadoPart
             override suspend fun participar(lobbyId: String, usuarioId: String, codigoInvitacion: String?) = error("Not needed")
             override suspend fun cancelarParticipacion(lobbyId: String, usuarioId: String) = error("Not needed")
             override suspend fun resolverSolicitud(lobbyId: String, usuarioId: String, participanteId: String, aprobar: Boolean) = error("Not needed")
@@ -113,6 +113,22 @@ class DetalleLobbyRemotoTest {
         assertEquals("lobby-1", ensamblado.resumen.id)
         assertEquals("Ajedrez Remoto", ensamblado.resumen.categoria)
         assertEquals(2, ensamblado.participantesVisibles?.size)
+
+        resultadoPart = ApiCallResult.Success(200, ApiData(true, "OK", "", emptyList()), null)
+        val conListaVacia = ensamblador.ensamblarDetalle("lobby-1", "user-2") as ApiCallResult.Success
+        assertEquals(emptyList<ParticipanteVisible>(), conListaVacia.data.payload?.participantesVisibles)
+        assertEquals(2, conListaVacia.data.payload?.resumen?.participantesConfirmados)
+
+        for (fallo in listOf(
+            ApiCallResult.Failure(ApiFailureKind.BUSINESS, 403),
+            ApiCallResult.Failure(ApiFailureKind.IO),
+        )) {
+            resultadoPart = fallo
+            val sinLista = ensamblador.ensamblarDetalle("lobby-1", "user-2") as ApiCallResult.Success
+            val detalle = requireNotNull(sinLista.data.payload)
+            assertNull(detalle.participantesVisibles)
+            assertEquals(2, detalle.resumen.participantesConfirmados)
+        }
     }
 
     @Test
@@ -123,11 +139,25 @@ class DetalleLobbyRemotoTest {
         assertEquals("lobby-1", uiModel.id)
         assertEquals("Partida de Ajedrez", uiModel.titulo)
         assertEquals("Juan Carlos", uiModel.organizador)
-        assertEquals(0, uiModel.karmaOrganizador) // No inventa karma
+        assertEquals(null, uiModel.karmaOrganizador) // El contrato no expone karma
         assertEquals(2, uiModel.confirmados) // Conteo independiente del servidor
         assertEquals(4, uiModel.cupoMaximo)
         assertEquals(2, uiModel.cuposDisponibles)
-        assertEquals(2, uiModel.participantes.size)
+        assertEquals(2, uiModel.participantes?.size)
+    }
+
+    @Test
+    fun uiDistingueListaVaciaDeNoDisponibleSinInventarFilas() {
+        val vacia = detalleLobbyUi(detallePrueba.copy(participantesVisibles = emptyList()), "Pedro", fechaPrueba.toLocalDate())
+        val noDisponible = detalleLobbyUi(detallePrueba.copy(participantesVisibles = null), "Pedro", fechaPrueba.toLocalDate())
+
+        assertEquals("No hay participantes visibles.", mensajeListadoParticipantes(vacia))
+        assertEquals("Lista de participantes no disponible.", mensajeListadoParticipantes(noDisponible))
+        for (modelo in listOf(vacia, noDisponible)) {
+            assertTrue(participantesVisibles(modelo, AccionDetalle.PENDIENTE).isEmpty())
+            assertEquals(2, modelo.confirmados)
+            assertEquals(2, modelo.cuposDisponibles)
+        }
     }
 
     @Test

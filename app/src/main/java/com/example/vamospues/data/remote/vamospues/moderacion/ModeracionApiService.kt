@@ -12,7 +12,7 @@ interface ModeracionApiService {
     @GET("functions/get-lobbies-pendientes")
     suspend fun listarPendientes(
         @Query("usuarioId") usuarioId: String,
-    ): Response<ApiEnvelope<List<LobbyPendienteDto>>>
+    ): Response<ApiEnvelope<List<LobbyPendienteDto?>>>
 
     @POST("functions/revisar-lobby")
     suspend fun revisarLobby(

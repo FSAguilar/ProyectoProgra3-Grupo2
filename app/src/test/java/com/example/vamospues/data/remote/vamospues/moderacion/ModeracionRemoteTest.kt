@@ -2,6 +2,7 @@ package com.example.vamospues.data.remote.vamospues.moderacion
 
 import com.example.vamospues.data.remote.RetrofitClient
 import com.example.vamospues.data.remote.vamospues.common.ApiCallResult
+import com.example.vamospues.data.remote.vamospues.common.ApiFailureKind
 import com.example.vamospues.model.estado.Activo
 import com.example.vamospues.model.estado.Bloqueado
 import com.google.gson.JsonParser
@@ -160,6 +161,49 @@ class ModeracionRemoteTest {
         assertEquals(409, r409.httpStatus)
         assertEquals("INVALID_STATE", r409.data?.code)
     }
+
+    @Test
+    fun pendientesDistingueListaVaciaDeRespuestaInvalida() = runBlocking {
+        for ((http, codigo, payload) in listOf(
+            Triple(201, "OK", "[]"),
+            Triple(200, "UPDATED", "[]"),
+            Triple(200, "OK", "null"),
+            Triple(200, "OK", "[null]"),
+            Triple(200, "OK", """[{"id":"lobby-1","titulo":"Sin fecha","descripcion":"Parcial","cupoMaximo":2}]"""),
+        )) {
+            server.enqueue(exito(http, codigo, payload))
+            comprobarInvalido(http, comandos.listarPendientes("revisor-1"))
+        }
+        server.enqueue(exito(200, "OK", "[]"))
+        val resultado = comandos.listarPendientes("revisor-1") as ApiCallResult.Success
+        assertEquals(emptyList<Any>(), resultado.data.payload)
+    }
+
+    @Test
+    fun revisarRechazaHttpCodigoPayloadYEstadoIncompatibles() = runBlocking {
+        val valido = """{"id":"lobby-1","titulo":"Encuentro","estado":"ACTIVO"}"""
+        for ((http, codigo, payload) in listOf(
+            Triple(201, "UPDATED", valido),
+            Triple(200, "OK", valido),
+            Triple(200, "UPDATED", "null"),
+            Triple(200, "UPDATED", """{"id":"lobby-1","titulo":"Encuentro"}"""),
+            Triple(200, "UPDATED", valido.replace("ACTIVO", "ACTIVA")),
+        )) {
+            server.enqueue(exito(http, codigo, payload))
+            comprobarInvalido(http, comandos.revisarLobby("lobby-1", "revisor-1", aprobar = true))
+        }
+    }
+
+    private fun comprobarInvalido(http: Int, resultado: ApiCallResult<*>) {
+        assertTrue(resultado is ApiCallResult.Failure)
+        resultado as ApiCallResult.Failure
+        assertEquals(ApiFailureKind.INVALID_JSON, resultado.kind)
+        assertEquals(http, resultado.httpStatus)
+    }
+
+    private fun exito(http: Int, codigo: String, payload: String) =
+        MockResponse().setResponseCode(http).setHeader("Content-Type", "application/json")
+            .setBody("""{"data":{"success":true,"code":"$codigo","message":"Respuesta","payload":$payload}}""")
 
     private fun errorBody(status: Int, code: String, message: String): MockResponse =
         MockResponse().setResponseCode(status).setHeader("Content-Type", "application/json").setBody(

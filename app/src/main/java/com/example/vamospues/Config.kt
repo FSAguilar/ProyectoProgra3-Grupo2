@@ -7,6 +7,6 @@ object Config {
     val MODO_DEMO: Boolean = BuildConfig.DEBUG && BuildConfig.MODO_DEMO
 
     @Composable
-    fun modoDemoEnUi(): Boolean = BuildConfig.DEBUG && (MODO_DEMO || LocalInspectionMode.current)
+    fun modoDemoEnUi(): Boolean = MODO_DEMO || LocalInspectionMode.current
 }
 

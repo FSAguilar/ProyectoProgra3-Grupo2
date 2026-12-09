@@ -8,7 +8,8 @@ import com.example.vamospues.data.VamosPuesDependencias
 import com.example.vamospues.data.lobbies.IdentidadLocal
 import com.example.vamospues.data.lobbies.LobbiesRepository
 import com.example.vamospues.data.mappers.CodigosEstado
-import com.example.vamospues.model.Lobby
+import com.example.vamospues.model.DetalleLobbyRemoto
+import com.example.vamospues.model.enums.EstadoCuenta
 import com.example.vamospues.model.enums.EstadoParticipacion
 import com.example.vamospues.model.estado.EstadoLobby
 import com.example.vamospues.util.Resultado
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 
 sealed interface EventoDetalle {
@@ -67,21 +69,26 @@ class DetalleViewModel(
                         )
                         is Resultado.Exito -> {
                             val lobby = resultadoLobby.datos
-                            if (lobby == null || usuario == null || !lobby.puedeVerUbicacion(usuario.id)) {
+                            if (lobby == null || usuario == null) {
                                 DetalleUiState.Error(noEncontrado = true)
+                            } else if (lobby.resumen.usuarioIdConsulta != usuario.id) {
+                                DetalleUiState.Cargando
+                            } else if (lobby.resumen.participantesConfirmados == null) {
+                                DetalleUiState.Error(mensaje = "El conteo de cupos no está disponible.")
                             } else {
-                                val ahora = LocalDateTime.now(clock.withZone(lobby.zona))
+                                val resumen = lobby.resumen
+                                val ahora = LocalDateTime.now(resumen.zona?.let(clock::withZone) ?: clock)
                                 val hoy = ahora.toLocalDate()
-                                val accion = accionPorDefecto(lobby, usuario)
-                                val motivo = validarElegibilidadAccion(lobby, usuario, hoy) ?: when {
+                                val accion = accionPorDefecto(lobby, usuario.id)
+                                val motivo = validarElegibilidadAccion(lobby, usuario.id, usuario.estado == EstadoCuenta.ACTIVA, hoy) ?: when {
                                     accion in setOf(AccionDetalle.UNIRME, AccionDetalle.SOLICITAR) &&
-                                        lobby.fechaHora.isBefore(ahora) -> "La hora del lobby ya pasó."
+                                        resumen.fechaHora.isBefore(ahora) -> "La hora del lobby ya pasó."
                                     else -> null
                                 }
                                 DetalleUiState.Contenido(
-                                    lobby = detalleLobbyUi(lobby, usuario, hoy),
+                                    lobby = detalleLobbyUi(lobby, usuario.nombre, hoy),
                                     accion = accion,
-                                    checkInDisponibleHoy = esDiaDelEvento(lobby, hoy),
+                                    checkInDisponibleHoy = resumen.fechaHora.toLocalDate() == hoy,
                                     accionPermitida = motivo == null,
                                     motivoRestriccion = motivo,
                                     lobbyPersistido = lobby,
@@ -90,19 +97,20 @@ class DetalleViewModel(
                             }
                         }
                     }
-                }
+                }.onStart { emit(DetalleUiState.Cargando) }
             }
         }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
+            started = SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
             initialValue = DetalleUiState.Cargando,
         )
 
-    fun observarLobby(lobbyId: String): Flow<Resultado<Lobby?>> =
+    fun observarLobby(lobbyId: String): Flow<Resultado<DetalleLobbyRemoto?>> =
         repository.observarLobby(lobbyId)
 
     fun cargar(lobbyId: String) {
+        if (lobbyIdActual.value != lobbyId) operacionParticipacion?.cancel()
         lobbyIdActual.value = lobbyId
     }
 
@@ -149,9 +157,16 @@ class DetalleViewModel(
 
     private fun ejecutarParticipacion(accion: suspend (String) -> Resultado<EstadoParticipacion>) {
         val lobbyId = lobbyIdActual.value ?: return
+        val contenido = uiState.value as? DetalleUiState.Contenido ?: return
+        if (contenido.lobby.id != lobbyId) return
         if (operacionParticipacion?.isActive == true) return
         operacionParticipacion = viewModelScope.launch {
-            emitirResultadoParticipacion(lobbyId, accion(lobbyId))
+            val actor = identidadLocal.obtenerUsuarioActual() ?: return@launch
+            if (actor.id != contenido.usuarioActualId) return@launch
+            val resultado = accion(lobbyId)
+            if (lobbyIdActual.value == lobbyId && identidadLocal.obtenerUsuarioActual()?.id == actor.id) {
+                emitirResultadoParticipacion(lobbyId, resultado)
+            }
         }
     }
 

@@ -25,6 +25,10 @@ import com.example.vamospues.data.mappers.validarCoordenadas
 import com.example.vamospues.model.Categoria
 import com.example.vamospues.model.permiteTransicionLobby
 import com.example.vamospues.model.Lobby
+import com.example.vamospues.model.DetalleLobbyRemoto
+import com.example.vamospues.model.ResumenLobby
+import com.example.vamospues.data.mappers.aDetalleLocal
+import com.example.vamospues.data.mappers.aResumenLocal
 import com.example.vamospues.model.Usuario
 import com.example.vamospues.model.enums.EstadoCuenta
 import com.example.vamospues.model.enums.EstadoParticipacion
@@ -117,7 +121,7 @@ class LobbyRepository(
             emit(Resultado.Error("No se pudieron cargar los lobbies."))
         }
 
-    override fun observarPublicosActivos(): Flow<Resultado<List<Lobby>>> =
+    override fun observarPublicosActivos(): Flow<Resultado<List<ResumenLobby>>> =
         combine(
             lobbyDao.observarPorVisibilidadYEstado(
                 visibilidad = Visibilidad.PUBLICO.aCodigo(),
@@ -125,13 +129,13 @@ class LobbyRepository(
             ),
             identidadLocal.observarUsuarioActual(),
         ) { relaciones, actor ->
-            Resultado.Exito(relaciones.aDominio(actor?.id)) as Resultado<List<Lobby>>
+            Resultado.Exito(relaciones.aDominio(actor?.id).map { it.aResumenLocal() }) as Resultado<List<ResumenLobby>>
         }.catch { throwable ->
             if (throwable is CancellationException) throw throwable
             emit(Resultado.Error("No se pudieron cargar los lobbies públicos activos."))
         }
 
-    override fun observarMisLobbies(): Flow<Resultado<List<Lobby>>> =
+    override fun observarMisLobbies(): Flow<Resultado<List<ResumenLobby>>> =
         identidadLocal.observarUsuarioActual().flatMapLatest { actor ->
             if (actor == null) {
                 flowOf(Resultado.Exito(emptyList()))
@@ -141,7 +145,7 @@ class LobbyRepository(
                     lobbyDao.observarPorParticipante(actor.id),
                 ) { creados, participados ->
                     val combinados = (creados + participados).distinctBy { it.lobby.id }
-                    Resultado.Exito(combinados.aDominio(actor.id)) as Resultado<List<Lobby>>
+                    Resultado.Exito(combinados.aDominio(actor.id).map { it.aResumenLocal(actor.id) }) as Resultado<List<ResumenLobby>>
                 }
             }
         }.catch { throwable ->
@@ -173,23 +177,35 @@ class LobbyRepository(
             emit(Resultado.Error("No se pudieron cargar las participaciones."))
         }
 
-    override fun observarLobby(lobbyId: String): Flow<Resultado<Lobby?>> =
+    override fun observarLobby(lobbyId: String): Flow<Resultado<DetalleLobbyRemoto?>> =
         combine(
             lobbyDao.observarPorIdConRelaciones(lobbyId),
             identidadLocal.observarUsuarioActual(),
         ) { relacion, actor ->
             val lobby = if (relacion != null && esLobbyVisiblePara(relacion, actor)) {
-                relacion.aDominio(actor?.id)
+                relacion.aDominio(actor?.id).aDetalleLocal(actor?.id)
             } else {
                 null
             }
-            Resultado.Exito(lobby) as Resultado<Lobby?>
+            Resultado.Exito(lobby) as Resultado<DetalleLobbyRemoto?>
         }.catch { throwable ->
             if (throwable is CancellationException) throw throwable
             emit(Resultado.Error("No se pudo cargar el detalle del lobby."))
         }
 
-    override suspend fun obtenerLobby(lobbyId: String): Resultado<Lobby?> = withContext(ioDispatcher) {
+    override suspend fun obtenerLobby(lobbyId: String): Resultado<DetalleLobbyRemoto?> =
+        when (val snapshot = obtenerSnapshotLobby(lobbyId)) {
+            is Resultado.Error -> snapshot
+            is Resultado.Exito -> Resultado.Exito(snapshot.datos?.let { (lobby, actorId) -> lobby.aDetalleLocal(actorId) })
+        }
+
+    internal suspend fun obtenerLobbyLocal(lobbyId: String): Resultado<Lobby?> =
+        when (val snapshot = obtenerSnapshotLobby(lobbyId)) {
+            is Resultado.Error -> snapshot
+            is Resultado.Exito -> Resultado.Exito(snapshot.datos?.first)
+        }
+
+    private suspend fun obtenerSnapshotLobby(lobbyId: String): Resultado<Pair<Lobby, String?>?> = withContext(ioDispatcher) {
         try {
             val actor = identidadLocal.obtenerUsuarioActual()
             val relacion = lobbyDao.obtenerPorIdConRelaciones(lobbyId)
@@ -198,7 +214,7 @@ class LobbyRepository(
             } else {
                 null
             }
-            Resultado.Exito(lobby)
+            Resultado.Exito(lobby?.let { it to actor?.id })
         } catch (e: CancellationException) {
             throw e
         } catch (_: SQLiteException) {

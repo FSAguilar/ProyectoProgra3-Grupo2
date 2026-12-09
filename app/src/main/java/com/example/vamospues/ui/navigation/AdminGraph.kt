@@ -39,7 +39,7 @@ private enum class VarianteAdmin(val etiqueta: String) {
 
 fun NavGraphBuilder.adminGraph() {
     composable(Rutas.ADMIN) {
-        if (!com.example.vamospues.Config.MODO_DEMO) {
+        if (!Config.modoDemoEnUi()) {
             RevisionLocalDestino()
             return@composable
         }
@@ -145,7 +145,7 @@ private fun AdminDestino() {
             variante = VarianteAdmin.CARGANDO
             reintentando = true
         },
-        selectorDemo = if (Config.MODO_DEMO) {
+        selectorDemo = if (Config.modoDemoEnUi()) {
             {
                 DemoEstadoSelector(
                     estados = VarianteAdmin.entries.map { it.etiqueta },

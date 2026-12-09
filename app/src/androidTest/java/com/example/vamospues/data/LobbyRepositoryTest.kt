@@ -168,7 +168,7 @@ class LobbyRepositoryTest {
         val lobbyId = (creado as Resultado.Exito).datos
 
         // Nuevo lobby inicia PendienteModeracion (FiltroIA nunca autoaprueba)
-        val leido = (repository.obtenerLobby(lobbyId) as Resultado.Exito).datos!!
+        val leido = (repository.obtenerLobbyLocal(lobbyId) as Resultado.Exito).datos!!
         assertTrue(leido.estadoActual is PendienteModeracion)
 
         // Revisión por usuario no autorizado falla
@@ -200,7 +200,7 @@ class LobbyRepositoryTest {
         assertTrue(
             repository.actualizarLobby(lobbyId, solicitudBase("CRUD Editado", cupoMaximo = 6)) is Resultado.Exito,
         )
-        val editado = (repository.obtenerLobby(lobbyId) as Resultado.Exito).datos!!
+        val editado = (repository.obtenerLobbyLocal(lobbyId) as Resultado.Exito).datos!!
         assertEquals("CRUD Editado", editado.titulo)
         assertEquals(6, editado.cupoMaximo)
 
@@ -225,8 +225,8 @@ class LobbyRepositoryTest {
 
         // Verificar Lleno por Flow
         val detalleLleno = (repository.observarLobby(id).first() as Resultado.Exito).datos!!
-        assertTrue(detalleLleno.estadoActual is Lleno)
-        assertEquals(0, detalleLleno.cuposDisponibles())
+        assertTrue(detalleLleno.resumen.estado is Lleno)
+        assertEquals(0, detalleLleno.resumen.cuposDisponibles())
 
         // Marcar check-in persistido directamente y avanzar a EnProceso -> Finalizado
         val part1 = db.participacionDao().obtener(id, "user-1")!!
@@ -234,11 +234,11 @@ class LobbyRepositoryTest {
 
         identidad.seleccionarUsuario("org-1")
         assertTrue(repository.iniciarLobby(id) is Resultado.Exito)
-        val enProceso = (repository.obtenerLobby(id) as Resultado.Exito).datos!!
+        val enProceso = (repository.obtenerLobbyLocal(id) as Resultado.Exito).datos!!
         assertTrue(enProceso.estadoActual is EnProceso)
 
         assertTrue(repository.finalizarLobby(id) is Resultado.Exito)
-        val finalizado = (repository.obtenerLobby(id) as Resultado.Exito).datos!!
+        val finalizado = (repository.obtenerLobbyLocal(id) as Resultado.Exito).datos!!
         assertTrue(finalizado.estadoActual is Finalizado)
         assertTrue(finalizado.participaciones.first { it.participante.id == "user-1" }.checkInRealizado)
 
@@ -252,7 +252,7 @@ class LobbyRepositoryTest {
         identidad.seleccionarUsuario("admin")
         assertTrue(repository.revisarLobby(idBloq, aprobar = false) is Resultado.Exito)
         identidad.seleccionarUsuario("org-1")
-        val bloqueado = (repository.obtenerLobby(idBloq) as Resultado.Exito).datos!!
+        val bloqueado = (repository.obtenerLobbyLocal(idBloq) as Resultado.Exito).datos!!
         assertTrue(bloqueado.estadoActual is Bloqueado)
 
         val creadosOrg = (repository.observarCreados("org-1").first() as Resultado.Exito).datos
@@ -297,7 +297,7 @@ class LobbyRepositoryTest {
             repository.solicitarParticipacion(id),
         )
 
-        val trasSolicitudes = (repository.obtenerLobby(id) as Resultado.Exito).datos!!
+        val trasSolicitudes = (repository.obtenerLobbyLocal(id) as Resultado.Exito).datos!!
         assertEquals(1, trasSolicitudes.cuposDisponibles())
 
         // Un tercero ajeno NO puede aprobar
@@ -310,7 +310,7 @@ class LobbyRepositoryTest {
             Resultado.Exito(EstadoParticipacion.CONFIRMADA),
             repository.aprobarSolicitud(id, "user-1"),
         )
-        val lleno = (repository.obtenerLobby(id) as Resultado.Exito).datos!!
+        val lleno = (repository.obtenerLobbyLocal(id) as Resultado.Exito).datos!!
         assertTrue(lleno.estadoActual is Lleno)
         assertEquals(0, lleno.cuposDisponibles())
 
@@ -331,7 +331,7 @@ class LobbyRepositoryTest {
             Resultado.Exito(EstadoParticipacion.CANCELADA),
             repository.cancelarParticipacion(id),
         )
-        val reactivado = (repository.obtenerLobby(id) as Resultado.Exito).datos!!
+        val reactivado = (repository.obtenerLobbyLocal(id) as Resultado.Exito).datos!!
         assertTrue(reactivado.estadoActual is Activo)
         assertEquals(1, reactivado.cuposDisponibles())
     }
@@ -364,7 +364,7 @@ class LobbyRepositoryTest {
         assertEquals(1, errores)
 
         identidad.seleccionarUsuario("org-1")
-        val lobbyFinal = (repository.obtenerLobby(id) as Resultado.Exito).datos!!
+        val lobbyFinal = (repository.obtenerLobbyLocal(id) as Resultado.Exito).datos!!
         assertTrue(lobbyFinal.estadoActual is Lleno)
         assertEquals(0, lobbyFinal.cuposDisponibles())
         assertEquals(2, lobbyFinal.participaciones.count { it.estado == EstadoParticipacion.CONFIRMADA })
@@ -383,13 +383,13 @@ class LobbyRepositoryTest {
         repository.revisarLobby(idPrivado, aprobar = true)
 
         identidad.seleccionarUsuario("org-1")
-        val vistaOrganizador = (repository.obtenerLobby(idPrivado) as Resultado.Exito).datos!!
+        val vistaOrganizador = (repository.obtenerLobbyLocal(idPrivado) as Resultado.Exito).datos!!
         val codigoReal = vistaOrganizador.codigoInvitacion
         assertTrue(codigoReal.startsWith("VP-"))
 
         // Otro usuario no autorizado no lo ve ni en listado ni por ID
         identidad.seleccionarUsuario("user-1")
-        assertNull((repository.obtenerLobby(idPrivado) as Resultado.Exito).datos)
+        assertNull((repository.obtenerLobbyLocal(idPrivado) as Resultado.Exito).datos)
         assertTrue((repository.observarLobbies().first() as Resultado.Exito).datos.none { it.id == idPrivado })
         assertTrue((repository.observarPublicosActivos().first() as Resultado.Exito).datos.none { it.id == idPrivado })
 
@@ -402,7 +402,7 @@ class LobbyRepositoryTest {
             Resultado.Exito(EstadoParticipacion.CONFIRMADA),
             repository.unirse(idPrivado, codigoInvitacion = codigoReal),
         )
-        val vistaParticipante = (repository.obtenerLobby(idPrivado) as Resultado.Exito).datos!!
+        val vistaParticipante = (repository.obtenerLobbyLocal(idPrivado) as Resultado.Exito).datos!!
         assertEquals("", vistaParticipante.codigoInvitacion)
     }
 
@@ -417,7 +417,7 @@ class LobbyRepositoryTest {
         val pendiente = (repository.observarPendientesRevision().first() as Resultado.Exito).datos.single()
         assertEquals(id, pendiente.id)
         assertEquals(solicitud.titulo, pendiente.titulo)
-        assertNull((repository.obtenerLobby(id) as Resultado.Exito).datos)
+        assertNull((repository.obtenerLobbyLocal(id) as Resultado.Exito).datos)
         assertTrue(repository.revisarLobby(id, aprobar = true) is Resultado.Exito)
         assertTrue(repository.revisarLobby(id, aprobar = false) is Resultado.Error)
     }
@@ -438,7 +438,7 @@ class LobbyRepositoryTest {
             Resultado.Error("Esta categoría requiere verificación de edad."),
             repository.participar(id),
         )
-        assertTrue((repository.obtenerLobby(id) as Resultado.Exito).datos!!.participaciones.isEmpty())
+        assertTrue((repository.obtenerLobbyLocal(id) as Resultado.Exito).datos!!.participaciones.isEmpty())
     }
 
     @Test
@@ -446,7 +446,7 @@ class LobbyRepositoryTest {
         identidad.seleccionarUsuario("org-1")
         val solicitud = solicitudBase("Zona del encuentro").copy(zona = java.time.ZoneOffset.UTC)
         val id = (repository.crearLobby(solicitud) as Resultado.Exito).datos
-        val lobby = (repository.obtenerLobby(id) as Resultado.Exito).datos!!
+        val lobby = (repository.obtenerLobbyLocal(id) as Resultado.Exito).datos!!
         assertEquals(solicitud.zona, lobby.zona)
         assertEquals(solicitud.fechaHora, lobby.fechaHora)
     }
@@ -494,7 +494,7 @@ class LobbyRepositoryTest {
             id1.seleccionarUsuario("user-1")
             repo1.unirse(lobbyId)
 
-            val antesReinicio = (repo1.obtenerLobby(lobbyId) as Resultado.Exito).datos!!
+            val antesReinicio = (repo1.obtenerLobbyLocal(lobbyId) as Resultado.Exito).datos!!
             assertEquals(2, antesReinicio.cuposDisponibles())
             db1.close()
 
@@ -510,7 +510,7 @@ class LobbyRepositoryTest {
                 val id2 = IdentidadLocalDao(db2.usuarioDao(), "org-1")
                 val repo2 = LobbyRepository(db2, id2, clock = relojFijo)
 
-                val despuesReinicio = (repo2.obtenerLobby(lobbyId) as Resultado.Exito).datos!!
+                val despuesReinicio = (repo2.obtenerLobbyLocal(lobbyId) as Resultado.Exito).datos!!
                 assertTrue(despuesReinicio.estadoActual is Activo)
                 assertEquals(2, despuesReinicio.cuposDisponibles())
                 assertEquals(1, despuesReinicio.participaciones.size)

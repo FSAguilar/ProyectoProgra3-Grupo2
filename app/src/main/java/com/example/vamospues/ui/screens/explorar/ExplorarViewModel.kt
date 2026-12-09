@@ -8,9 +8,8 @@ import com.example.vamospues.data.VamosPuesDependencias
 import com.example.vamospues.data.lobbies.LobbiesRepository
 import com.example.vamospues.data.mappers.CodigosEstado
 import com.example.vamospues.model.Categoria
-import com.example.vamospues.model.Lobby
+import com.example.vamospues.model.ResumenLobby
 import com.example.vamospues.model.Ubicacion
-import com.example.vamospues.model.estado.Activo
 import com.example.vamospues.util.Resultado
 import java.time.Clock
 import java.time.LocalDate
@@ -173,72 +172,14 @@ class ExplorarViewModel(
     }
 
     private fun construirEstado(
-        resultadoLobbies: Resultado<List<Lobby>>,
+        resultadoLobbies: Resultado<List<ResumenLobby>>,
         resultadoCategorias: Resultado<List<Categoria>>,
         categoria: String?,
         radioKm: Int,
         origen: Ubicacion?,
-    ): ExplorarUiState {
-        val categoriasDisponibles = categoriasExplorar(resultadoCategorias)
-
-        return when (resultadoLobbies) {
-            is Resultado.Error -> ExplorarUiState.Error(
-                mensaje = resultadoLobbies.mensaje,
-                categoriaSeleccionada = categoria,
-                radioKmSeleccionado = radioKm,
-            )
-            is Resultado.Exito -> {
-                val hoy = LocalDate.now(clock)
-                val filtrados = resultadoLobbies.datos
-                    .asSequence()
-                    .filter { it.esPublico() && it.estadoActual is Activo }
-                    .filter { lobby -> coincideCategoriaExplorar(lobby.categoria.nombre, categoria) }
-                    .map { lobby ->
-                        val distanciaMetros = origen?.calcularDistanciaA(lobby.ubicacion)
-                        val distanciaTexto = if (distanciaMetros != null) {
-                            formatearDistancia(distanciaMetros)
-                        } else {
-                            TEXTO_DISTANCIA_NO_DISPONIBLE
-                        }
-                        ExplorarLobbyItem(
-                            id = lobby.id,
-                            titulo = lobby.titulo,
-                            categoriaNombre = lobby.categoria.nombre,
-                            fechaHora = lobby.fechaHora,
-                            nombreLugar = lobby.ubicacion.nombreLugar,
-                            cuposDisponibles = lobby.cuposDisponibles(),
-                            cupoMaximo = lobby.cupoMaximo,
-                            nivelTexto = lobby.nivel.name.lowercase().replaceFirstChar { it.uppercase() },
-                            distanciaMetros = distanciaMetros,
-                            distanciaTexto = distanciaTexto,
-                        )
-                    }
-                    .filter { item ->
-                        // Solo aplica filtro de radio si existe origen autorizado; si es null no filtra.
-                        item.distanciaMetros == null || item.distanciaMetros <= radioKm * 1000.0
-                    }
-                    .toList()
-
-                if (filtrados.isEmpty()) {
-                    ExplorarUiState.SinResultados(
-                        categorias = categoriasDisponibles,
-                        categoriaSeleccionada = categoria,
-                        radioKmSeleccionado = radioKm,
-                        tieneOrigenUbicacion = origen != null,
-                    )
-                } else {
-                    ExplorarUiState.Contenido(
-                        lobbies = filtrados,
-                        categorias = categoriasDisponibles,
-                        categoriaSeleccionada = categoria,
-                        radioKmSeleccionado = radioKm,
-                        tieneOrigenUbicacion = origen != null,
-                        fechaReferencia = hoy,
-                    )
-                }
-            }
-        }
-    }
+    ): ExplorarUiState = construirEstadoExplorarRemoto(
+        resultadoLobbies, resultadoCategorias, categoria, radioKm, origen, LocalDate.now(clock),
+    )
 
     companion object {
         fun factory(context: Context): ViewModelProvider.Factory {

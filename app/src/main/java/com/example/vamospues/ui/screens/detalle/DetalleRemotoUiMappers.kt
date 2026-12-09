@@ -18,9 +18,9 @@ fun detalleLobbyUi(
     hoy: LocalDate,
 ): DetalleLobbyUi {
     val resumen = detalle.resumen
-    val nivel = resumen.nivel?.name?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "Principiante"
-    val categoriaNombre = resumen.categoria ?: "General"
-    val confirmados = resumen.participantesConfirmados ?: 0
+    val nivel = resumen.nivel?.name?.lowercase()?.replaceFirstChar { it.uppercase() } ?: "Nivel no disponible"
+    val categoriaNombre = resumen.categoria ?: "Categoría no disponible"
+    val confirmados = requireNotNull(resumen.participantesConfirmados)
     return DetalleLobbyUi(
         id = resumen.id,
         titulo = resumen.titulo,
@@ -28,7 +28,7 @@ fun detalleLobbyUi(
         esPrivado = resumen.visibilidad == Visibilidad.PRIVADO,
         requiereAprobacion = resumen.tipoAcceso == TipoAcceso.CON_APROBACION,
         organizador = resumen.organizador ?: "Organizador",
-        karmaOrganizador = 0,
+        karmaOrganizador = detalle.karmaOrganizador,
         nombreLugar = resumen.nombreLugar ?: "Ubicación no disponible",
         direccion = detalle.direccion ?: "",
         referencia = detalle.referencia ?: "",
@@ -36,7 +36,7 @@ fun detalleLobbyUi(
         cupoMaximo = resumen.cupoMaximo,
         participantes = detalle.participantesVisibles?.map {
             ParticipanteUi(it.nombre ?: "Participante", textoEstadoParticipacion(it.estado))
-        } ?: emptyList(),
+        },
         nombreUsuarioActual = nombreUsuarioActual,
     )
 }

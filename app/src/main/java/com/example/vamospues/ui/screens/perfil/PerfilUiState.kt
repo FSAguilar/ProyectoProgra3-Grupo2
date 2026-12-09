@@ -1,13 +1,13 @@
 package com.example.vamospues.ui.screens.perfil
 
-import com.example.vamospues.model.Lobby
+import com.example.vamospues.model.ResumenLobby
 import com.example.vamospues.model.Usuario
 import com.example.vamospues.model.enums.EstadoCuenta
 
 sealed interface PerfilUiState {
     data class Contenido(
         val usuario: Usuario,
-        val historial: List<Lobby>,
+        val historial: List<ResumenLobby>,
     ) : PerfilUiState {
         val estadoCuenta: EstadoCuenta get() = usuario.estado
 

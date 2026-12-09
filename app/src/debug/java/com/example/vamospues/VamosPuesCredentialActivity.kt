@@ -1,5 +1,6 @@
 package com.example.vamospues
 
+import android.content.Intent
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -79,9 +80,23 @@ class VamosPuesCredentialActivity : ComponentActivity() {
                                 configurada = false
                             },
                         ) { Text("Borrar credencial") }
+                        Button(onClick = ::irAVamosPues) { Text("Ir a VamosPues") }
                     }
                 }
             }
         }
+    }
+
+    private fun irAVamosPues() {
+        val destino = Intent(this, MainActivity::class.java)
+            .setAction(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            )
+        startActivity(destino)
+        finish()
     }
 }

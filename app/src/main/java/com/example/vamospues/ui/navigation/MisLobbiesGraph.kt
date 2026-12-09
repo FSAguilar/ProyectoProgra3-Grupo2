@@ -36,7 +36,8 @@ fun NavGraphBuilder.misLobbiesGraph(
 
 @Composable
 private fun MisLobbiesDestino(onDetalle: (String) -> Unit, onExplorar: () -> Unit) {
-    if (!Config.MODO_DEMO) {
+    val demo = Config.modoDemoEnUi()
+    if (!demo) {
         val vm: MisLobbiesViewModel = viewModel(factory = MisLobbiesViewModel.factory(LocalContext.current))
         val state by vm.uiState.collectAsStateWithLifecycle()
         val tab by vm.tab.collectAsStateWithLifecycle()
@@ -60,7 +61,7 @@ private fun MisLobbiesDestino(onDetalle: (String) -> Unit, onExplorar: () -> Uni
         onLobbyClick = onDetalle,
         onExplorar = onExplorar,
         onReintentar = { variante = VarianteMisLobbies.CONTENIDO },
-        selectorDemo = if (Config.MODO_DEMO) {
+        selectorDemo = if (demo) {
             {
                 DemoEstadoSelector(
                     estados = VarianteMisLobbies.entries.map { it.etiqueta },

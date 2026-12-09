@@ -1,8 +1,6 @@
 package com.example.vamospues.ui.screens.checkin
 
 import android.content.res.Configuration
-import android.graphics.Bitmap
-import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -46,6 +44,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -92,22 +91,37 @@ fun CheckInScreen(
     lobbyId: String,
     onVolver: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: CheckInViewModel = viewModel(factory = CheckInViewModel.factory(LocalContext.current)),
+    viewModel: CheckInViewModel? = null,
 ) {
+    if (LocalInspectionMode.current) {
+        CheckInScreen(
+            lobbyId = lobbyId,
+            state = CheckInUiState.ASISTENTE,
+            segundosQr = DURACION_QR_DEMO_SEGUNDOS,
+            fechaDemo = null,
+            accesoPermitido = true,
+            onVolver = onVolver,
+            onEscanear = {},
+            onValidarGps = {},
+            onRenovarCodigo = {},
+        )
+        return
+    }
+    val modelo = viewModel ?: viewModel(factory = CheckInViewModel.factory(LocalContext.current))
     LaunchedEffect(lobbyId) {
-        viewModel.cargar(lobbyId)
+        modelo.cargar(lobbyId)
     }
 
-    val pantallaState by viewModel.uiState.collectAsStateWithLifecycle()
+    val pantallaState by modelo.uiState.collectAsStateWithLifecycle()
 
     CheckInScreen(
         state = pantallaState,
         onVolver = onVolver,
-        onEscanear = viewModel::onEscanear,
-        onValidarGps = viewModel::onValidarGps,
-        onRenovarCodigo = viewModel::onRenovarCodigo,
-        onReintentarQr = viewModel::reintentarQr,
-        onReintentarLobby = viewModel::reintentarCargaLobby,
+        onEscanear = modelo::onEscanear,
+        onValidarGps = modelo::onValidarGps,
+        onRenovarCodigo = modelo::onRenovarCodigo,
+        onReintentarQr = modelo::reintentarQr,
+        onReintentarLobby = modelo::reintentarCargaLobby,
         modifier = modifier,
         selectorDemo = if (Config.MODO_DEMO && pantallaState.esModoDemo) {
             {
@@ -118,7 +132,7 @@ fun CheckInScreen(
                         ?.key
                         ?: "Asistente",
                     onEstadoSelected = { etiqueta ->
-                        viewModel.seleccionarEstadoDemo(etiquetasEstadosDemo.getValue(etiqueta))
+                        modelo.seleccionarEstadoDemo(etiquetasEstadosDemo.getValue(etiqueta))
                     },
                 )
             }
@@ -761,40 +775,13 @@ private fun FreshMorningCard(
     }
 }
 
-private fun crearBitmapPreviewQr(): Bitmap {
-    val tamano = 21
-    val escala = 10
-    val bitmap = Bitmap.createBitmap(tamano * escala, tamano * escala, Bitmap.Config.ARGB_8888)
-    bitmap.eraseColor(AndroidColor.WHITE)
-    for (y in 0 until tamano) {
-        for (x in 0 until tamano) {
-            val esBordeFinder = (x < 7 && y < 7) || (x >= tamano - 7 && y < 7) || (x < 7 && y >= tamano - 7)
-            val esPatron = if (esBordeFinder) {
-                val fx = if (x >= tamano - 7) x - (tamano - 7) else x
-                val fy = if (y >= tamano - 7) y - (tamano - 7) else y
-                fx == 0 || fx == 6 || fy == 0 || fy == 6 || (fx in 2..4 && fy in 2..4)
-            } else {
-                (x * 3 + y * 5) % 3 == 0
-            }
-            if (esPatron) {
-                for (dy in 0 until escala) {
-                    for (dx in 0 until escala) {
-                        bitmap.setPixel(x * escala + dx, y * escala + dy, AndroidColor.BLACK)
-                    }
-                }
-            }
-        }
-    }
-    return bitmap
-}
-
 @Composable
 private fun CheckInPreview(
     state: CheckInUiState,
     darkTheme: Boolean = false,
     esModoDemo: Boolean = true,
     qrState: QrCheckInUiState = if (state == CheckInUiState.ORGANIZADOR) {
-        QrCheckInUiState.Listo(crearBitmapPreviewQr())
+        QrCheckInUiState.Listo(crearBitmapDemoQr())
     } else {
         QrCheckInUiState.Inactivo
     },

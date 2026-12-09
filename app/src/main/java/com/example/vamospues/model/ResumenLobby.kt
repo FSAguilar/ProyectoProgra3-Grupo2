@@ -30,6 +30,8 @@ data class ResumenLobby(
     val esOrganizador: Boolean? = null,
     val estadoParticipacion: EstadoParticipacion? = null,
     val requiereVerificacionEdad: Boolean? = null,
+    val usuarioIdConsulta: String? = null,
+    val checkInPropio: Boolean? = null,
 ) {
     /** Cupos según el conteo total del servidor, cuando la consulta lo incluye. */
     fun cuposDisponibles(): Int? =

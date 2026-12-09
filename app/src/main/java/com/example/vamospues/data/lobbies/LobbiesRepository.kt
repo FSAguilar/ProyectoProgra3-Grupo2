@@ -1,7 +1,6 @@
 package com.example.vamospues.data.lobbies
 
 import com.example.vamospues.model.Categoria
-import com.example.vamospues.model.Lobby
 import com.example.vamospues.model.enums.EstadoParticipacion
 import com.example.vamospues.model.estado.EstadoLobby
 import com.example.vamospues.util.Resultado
@@ -9,12 +8,8 @@ import kotlinx.coroutines.flow.Flow
 
 data class PublicacionPendiente(val id: String, val titulo: String, val descripcion: String)
 
-interface LobbiesRepository {
+interface LobbiesRepository : RemoteLobbiesReadContract {
     fun observarCategorias(): Flow<Resultado<List<Categoria>>>
-    fun observarPublicosActivos(): Flow<Resultado<List<Lobby>>>
-    fun observarMisLobbies(): Flow<Resultado<List<Lobby>>>
-    fun observarLobby(lobbyId: String): Flow<Resultado<Lobby?>>
-    suspend fun obtenerLobby(lobbyId: String): Resultado<Lobby?>
     suspend fun crearLobby(solicitud: SolicitudCrearLobby): Resultado<String>
     fun observarPendientesRevision(): Flow<Resultado<List<PublicacionPendiente>>>
     suspend fun revisarLobby(lobbyId: String, aprobar: Boolean): Resultado<EstadoLobby>

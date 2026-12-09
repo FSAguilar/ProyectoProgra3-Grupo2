@@ -7,11 +7,11 @@ import androidx.lifecycle.viewModelScope
 import com.example.vamospues.Config
 import com.example.vamospues.data.FakeData
 import com.example.vamospues.model.enums.EstadoCuenta
-import com.example.vamospues.data.QrRepository
 import com.example.vamospues.data.VamosPuesDependencias
 import com.example.vamospues.data.lobbies.IdentidadLocal
 import com.example.vamospues.data.lobbies.LobbiesRepository
 import com.example.vamospues.data.mappers.CodigosEstado
+import com.example.vamospues.data.mappers.aDetalleLocal
 import com.example.vamospues.model.enums.EstadoParticipacion
 import com.example.vamospues.util.Resultado
 import java.time.Clock
@@ -43,7 +43,6 @@ private data class EstadoInternoCheckIn(
 class CheckInViewModel(
     private val lobbyRepository: LobbiesRepository,
     private val identidadLocal: IdentidadLocal,
-    private val qrRepository: QrRepository,
     private val esModoDemo: Boolean = Config.MODO_DEMO,
     private val clock: Clock = Clock.system(ZoneId.of(CodigosEstado.ZONA_BOLIVIA)),
 ) : ViewModel() {
@@ -54,7 +53,6 @@ class CheckInViewModel(
 
     private var cicloRenovacion = 0
     private var ultimoLobbyQrId: String? = null
-    private var jobQr: Job? = null
     private var jobTemporizador: Job? = null
     private var jobSimulacionDemo: Job? = null
 
@@ -77,12 +75,12 @@ class CheckInViewModel(
                     ),
                 )
                 else -> combine(
-                    if (esModoDemo) flowOf(Resultado.Exito(FakeData.lobbies.firstOrNull { it.id == lobbyId }))
+                    if (esModoDemo) flowOf(Resultado.Exito(FakeData.lobbies.firstOrNull { it.id == lobbyId }?.aDetalleLocal(FakeData.usuarioActual.id)))
                     else lobbyRepository.observarLobby(lobbyId),
                     if (esModoDemo) flowOf(FakeData.usuarioActual) else identidadLocal.observarUsuarioActual(),
                     estadoInterno,
                 ) { resultadoLobby, usuario, interno ->
-                    val zonaEvento = (resultadoLobby as? Resultado.Exito)?.datos?.zona
+                    val zonaEvento = (resultadoLobby as? Resultado.Exito)?.datos?.resumen?.zona
                     val hoy = LocalDate.now(if (zonaEvento == null) clock else clock.withZone(zonaEvento))
                     when (resultadoLobby) {
                         is Resultado.Error -> CheckInPantallaState(
@@ -93,22 +91,23 @@ class CheckInViewModel(
                         )
                         is Resultado.Exito -> {
                             val lobby = resultadoLobby.datos
-                            if (lobby == null) {
+                            if (lobby == null || usuario == null) {
                                 CheckInPantallaState(
                                     cargandoLobby = false,
                                     errorLobby = "No se encontró el lobby.",
                                     esModoDemo = esModoDemo,
                                     fechaReferencia = hoy,
                                 )
+                            } else if (lobby.resumen.usuarioIdConsulta != usuario.id) {
+                                CheckInPantallaState(cargandoLobby = true, esModoDemo = esModoDemo, fechaReferencia = hoy)
                             } else {
-                                val esOrganizador = usuario != null && lobby.organizador.id == usuario.id
-                                val participacion = usuario?.let { actual ->
-                                    lobby.participaciones.firstOrNull { it.participante.id == actual.id }
-                                }
-                                val esDiaEvento = lobby.fechaHora.toLocalDate() == hoy
+                                val resumen = lobby.resumen
+                                val esOrganizador = resumen.organizadorId == usuario.id
+                                val participacion = lobby.participantesVisibles?.firstOrNull { it.usuarioId == usuario.id }
+                                val esDiaEvento = resumen.fechaHora.toLocalDate() == hoy
                                 val estaConfirmado = esOrganizador ||
                                     participacion?.estado == EstadoParticipacion.CONFIRMADA
-                                val accesoPermitido = esModoDemo || (esDiaEvento && estaConfirmado && usuario?.estado == EstadoCuenta.ACTIVA)
+                                val accesoPermitido = esModoDemo || (esDiaEvento && estaConfirmado && usuario.estado == EstadoCuenta.ACTIVA)
 
                                 val estadoBase = when {
                                     participacion?.checkInRealizado == true ->
@@ -125,10 +124,10 @@ class CheckInViewModel(
                                 CheckInPantallaState(
                                     cargandoLobby = false,
                                     lobby = CheckInLobbyInfo(
-                                        id = lobby.id,
-                                        titulo = lobby.titulo,
-                                        fechaHora = lobby.fechaHora,
-                                        nombreLugar = lobby.ubicacion.nombreLugar,
+                                        id = resumen.id,
+                                        titulo = resumen.titulo,
+                                        fechaHora = resumen.fechaHora,
+                                        nombreLugar = resumen.nombreLugar ?: "Ubicación no disponible",
                                     ),
                                     state = estadoVisual,
                                     accesoPermitido = accesoPermitido,
@@ -149,7 +148,7 @@ class CheckInViewModel(
         }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
+            started = SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
             initialValue = CheckInPantallaState(
                 cargandoLobby = true,
                 esModoDemo = esModoDemo,
@@ -169,7 +168,7 @@ class CheckInViewModel(
                             val sinQr = estadoInterno.value.qrState is QrCheckInUiState.Inactivo
                             if (cambioLobby || sinQr) {
                                 ultimoLobbyQrId = lobbyId
-                                cargarQrDemo(lobbyId, forzarRecarga = false)
+                                mostrarQrDemo()
                                 iniciarTemporizadorDemo()
                             }
                         } else if (estado != CheckInUiState.ORGANIZADOR) {
@@ -243,7 +242,7 @@ class CheckInViewModel(
 
     fun onRenovarCodigo() {
         if (!esModoDemo) return
-        val lobbyId = uiState.value.lobby?.id ?: lobbyIdActual.value ?: return
+        if (uiState.value.lobby == null && lobbyIdActual.value == null) return
         cicloRenovacion += 1
         estadoInterno.update {
             it.copy(
@@ -252,14 +251,14 @@ class CheckInViewModel(
                 mensajePendiente = null,
             )
         }
-        cargarQrDemo(lobbyId, forzarRecarga = true)
+        mostrarQrDemo()
         iniciarTemporizadorDemo()
     }
 
     fun reintentarQr() {
         if (!esModoDemo) return
-        val lobbyId = uiState.value.lobby?.id ?: lobbyIdActual.value ?: return
-        cargarQrDemo(lobbyId, forzarRecarga = true)
+        if (uiState.value.lobby == null && lobbyIdActual.value == null) return
+        mostrarQrDemo()
     }
 
     fun seleccionarEstadoDemo(nuevoEstado: CheckInUiState) {
@@ -282,7 +281,7 @@ class CheckInViewModel(
                 if (estadoInterno.value.qrState is QrCheckInUiState.Inactivo ||
                     estadoInterno.value.qrState is QrCheckInUiState.Error
                 ) {
-                    cargarQrDemo(lobbyId, forzarRecarga = false)
+                    mostrarQrDemo()
                 }
                 iniciarTemporizadorDemo()
             }
@@ -291,26 +290,8 @@ class CheckInViewModel(
         }
     }
 
-    private fun cargarQrDemo(lobbyId: String, forzarRecarga: Boolean) {
-        if (!esModoDemo) return
-        jobQr?.cancel()
-        val payloadPublico = "vamospues-demo-qr-$cicloRenovacion"
-        estadoInterno.update { it.copy(qrState = QrCheckInUiState.Cargando) }
-        jobQr = viewModelScope.launch {
-            // El QR de demostración nunca registra asistencia ni escribe en Room.
-            val resultado = qrRepository.obtenerQrBitmap(
-                identificadorPublico = payloadPublico,
-                forzarRecarga = forzarRecarga,
-            )
-            estadoInterno.update { actual ->
-                actual.copy(
-                    qrState = when (resultado) {
-                        is Resultado.Exito -> QrCheckInUiState.Listo(resultado.datos)
-                        is Resultado.Error -> QrCheckInUiState.Error(resultado.mensaje)
-                    },
-                )
-            }
-        }
+    private fun mostrarQrDemo() {
+        estadoInterno.update { it.copy(qrState = QrCheckInUiState.Listo(crearBitmapDemoQr(cicloRenovacion))) }
     }
 
     private fun iniciarTemporizadorDemo() {
@@ -329,7 +310,6 @@ class CheckInViewModel(
     }
 
     private fun cancelarTrabajosDemo() {
-        jobQr?.cancel()
         jobTemporizador?.cancel()
         jobSimulacionDemo?.cancel()
     }
@@ -343,7 +323,6 @@ class CheckInViewModel(
                     return CheckInViewModel(
                         lobbyRepository = dependencias.lobbyRepository,
                         identidadLocal = dependencias.identidadLocal,
-                        qrRepository = dependencias.qrRepository,
                     ) as T
                 }
             }

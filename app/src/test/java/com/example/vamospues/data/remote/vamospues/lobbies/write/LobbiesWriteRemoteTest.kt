@@ -17,6 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 class LobbiesWriteRemoteTest {
     @get:Rule
@@ -138,7 +139,12 @@ class LobbiesWriteRemoteTest {
                 "payload": {
                   "id": "lobby-1",
                   "titulo": "Ajedrez nocturno",
-                  "cupoMaximo": 4
+                  "descripcion": "Partida casual",
+                  "cupoMaximo": 4,
+                  "tipoAcceso": "AUTOMATICO",
+                  "visibilidad": "PUBLICO",
+                  "nivel": "PRINCIPIANTE",
+                  "estado": "ACTIVO"
                 }
               }
             }
@@ -189,6 +195,72 @@ class LobbiesWriteRemoteTest {
         assertEquals(409, r409.httpStatus)
         assertEquals("HAS_DEPENDENCIES", r409.data?.code)
     }
+
+    @Test
+    fun crearRechazaHttpCodigoOPayloadIncompatibles() = runBlocking {
+        val casos = listOf(
+            Triple(200, "CREATED", """{"id":"lobby-1"}"""),
+            Triple(201, "OK", """{"id":"lobby-1"}"""),
+            Triple(201, "CREATED", "null"),
+            Triple(201, "CREATED", """{"id":" "}"""),
+        )
+        for ((http, codigo, payload) in casos) {
+            server.enqueue(exito(http, codigo, payload))
+            comprobarInvalido(http, comandos.crearLobby("org-1", solicitudPrueba))
+        }
+    }
+
+    @Test
+    fun actualizarYEliminarRechazanExitoIncompletoOIncompatible() = runBlocking {
+        for ((http, codigo, payload) in listOf(
+            Triple(201, "UPDATED", "null"),
+            Triple(200, "OK", "null"),
+            Triple(200, "UPDATED", "null"),
+            Triple(200, "UPDATED", """{"id":"lobby-1","titulo":"Título sin los demás campos"}"""),
+        )) {
+            server.enqueue(exito(http, codigo, payload))
+            comprobarInvalido(http, comandos.actualizarLobby("lobby-1", "org-1", solicitudPrueba))
+        }
+        for ((http, codigo, payload) in listOf(
+            Triple(201, "DELETED", """{"id":"lobby-1","titulo":"Título"}"""),
+            Triple(200, "OK", """{"id":"lobby-1","titulo":"Título"}"""),
+            Triple(200, "DELETED", "null"),
+            Triple(200, "DELETED", """{"id":"otro-lobby","titulo":"Título"}"""),
+        )) {
+            server.enqueue(exito(http, codigo, payload))
+            comprobarInvalido(http, comandos.eliminarLobby("lobby-1", "org-1"))
+        }
+    }
+
+    @Test
+    fun crearYEditarConviertenLaHoraDeOtraZonaSinCambiarElInstante() {
+        val solicitud = solicitudPrueba.copy(
+            fechaHora = LocalDateTime.of(2027, 6, 16, 1, 30),
+            zona = ZoneId.of("Europe/Madrid"),
+        )
+        val crear = solicitud.aCrearDto("org-1")
+        val editar = solicitud.aActualizarDto()
+        val fechaEsperada = "2027-06-15T19:30:00"
+        val instante = solicitud.fechaHora.atZone(solicitud.zona).toInstant()
+
+        assertEquals("America/La_Paz", crear.zonaId)
+        assertEquals(crear.zonaId, editar.zonaId)
+        assertEquals(fechaEsperada, crear.fechaHora)
+        assertEquals(fechaEsperada, editar.fechaHora)
+        assertEquals(instante, LocalDateTime.parse(crear.fechaHora).atZone(ZoneId.of(crear.zonaId)).toInstant())
+    }
+
+    private fun comprobarInvalido(http: Int, resultado: ApiCallResult<*>) {
+        assertTrue(resultado is ApiCallResult.Failure)
+        resultado as ApiCallResult.Failure
+        assertEquals(ApiFailureKind.INVALID_JSON, resultado.kind)
+        assertEquals(http, resultado.httpStatus)
+        assertEquals(1.0, resultado.metadata?.elapsedMs)
+    }
+
+    private fun exito(http: Int, codigo: String, payload: String) =
+        MockResponse().setResponseCode(http).setHeader("Content-Type", "application/json")
+            .setBody("""{"data":{"success":true,"code":"$codigo","message":"Respuesta","payload":$payload},"metadata":{"elapsedMs":1}}""")
 
     private fun errorBody(status: Int, code: String, message: String): MockResponse =
         MockResponse().setResponseCode(status).setHeader("Content-Type", "application/json").setBody(

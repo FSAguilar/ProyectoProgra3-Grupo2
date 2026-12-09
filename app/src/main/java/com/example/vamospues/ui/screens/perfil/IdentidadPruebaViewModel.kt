@@ -29,19 +29,28 @@ class IdentidadPruebaViewModel(
 ) : ViewModel() {
     val usuario = identidades.observarUsuarioActual()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    private val recargaPerfil = MutableStateFlow(0)
     val perfil = usuario.flatMapLatest { actual ->
         if (actual == null) {
             flowOf(null)
         } else {
-            lobbies.observarMisLobbies().map { resultado ->
-                val historial = (resultado as? Resultado.Exito)?.datos.orEmpty().filter { lobby ->
-                    lobby.organizador.id == actual.id ||
-                        lobby.participaciones.any { it.participante.id == actual.id }
-                }
-                PerfilUiState.Contenido(actual, historial)
-            }.onStart { emit(PerfilUiState.Contenido(actual, emptyList())) }
+            recargaPerfil.flatMapLatest {
+                lobbies.observarMisLobbies().map { resultado ->
+                    when (resultado) {
+                        is Resultado.Error -> PerfilUiState.Error
+                        is Resultado.Exito -> PerfilUiState.Contenido(actual, resultado.datos.filter { lobby ->
+                            lobby.usuarioIdConsulta == actual.id &&
+                                (lobby.esOrganizador == true || lobby.estadoParticipacion != null)
+                        })
+                    }
+                }.onStart { emit(PerfilUiState.Cargando) }
+            }
         }
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), null)
+
+    fun reintentarPerfil() {
+        recargaPerfil.value += 1
+    }
 
     private val mensaje = MutableStateFlow<String?>(null)
     val error = mensaje.asStateFlow()

@@ -83,7 +83,7 @@ private data class PresentacionAccion(
 private fun presentacion(lobby: DetalleLobbyUi, accion: AccionDetalle): PresentacionAccion {
     val visibles = participantesVisibles(lobby, accion).count { it.estadoTexto == "Confirmado" }
     val restantes = lobby.confirmados - visibles
-    val confirmadosExtra = if (restantes > 0) {
+    val confirmadosExtra = if (lobby.participantes != null && restantes > 0) {
         "+$restantes participantes confirmados"
     } else {
         "${lobby.confirmados} participantes confirmados"
@@ -300,6 +300,15 @@ private fun DetalleContenido(
                 progress = lobby.confirmados.toFloat() / lobby.cupoMaximo.coerceAtLeast(1),
             )
         }
+        mensajeListadoParticipantes(lobby)?.let { mensaje ->
+            item {
+                Text(
+                    text = mensaje,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         items(participantesVisibles(lobby, accion)) { participante ->
             ParticipanteItem(nombre = participante.nombre, estadoTexto = participante.estadoTexto)
         }
@@ -318,7 +327,7 @@ private fun DetalleContenido(
 }
 
 @Composable
-private fun OrganizadorFila(nombre: String, karma: Int) {
+private fun OrganizadorFila(nombre: String, karma: Int?) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -340,7 +349,7 @@ private fun OrganizadorFila(nombre: String, karma: Int) {
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Organizador/a · Karma $karma",
+                text = if (karma == null) "Organizador/a" else "Organizador/a · Karma $karma",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )

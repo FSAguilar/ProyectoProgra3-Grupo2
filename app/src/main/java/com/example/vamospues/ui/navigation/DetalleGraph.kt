@@ -31,6 +31,8 @@ import com.example.vamospues.Config
 import com.example.vamospues.data.FakeData
 import com.example.vamospues.ui.components.DemoEstadoSelector
 import com.example.vamospues.ui.screens.detalle.AccionDetalle
+import com.example.vamospues.model.Ubicacion
+import com.example.vamospues.model.enums.Visibilidad
 import com.example.vamospues.ui.screens.detalle.DetalleLobbyScreen
 import com.example.vamospues.ui.screens.detalle.DetalleUiState
 import com.example.vamospues.ui.screens.detalle.accionPorDefecto
@@ -40,7 +42,6 @@ import com.example.vamospues.ui.screens.reportar.ReportarLobbySheet
 import com.example.vamospues.ui.screens.reportar.ReportarUiState
 import com.example.vamospues.ui.screens.reportar.VarianteReporte
 import com.example.vamospues.ui.screens.reportar.conVariante
-import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -69,7 +70,7 @@ fun NavGraphBuilder.detalleGraph(onCheckIn: (String) -> Unit, onVolver: (() -> U
 
 @Composable
 private fun DetalleDestino(lobbyId: String, onVolver: () -> Unit, onCheckIn: (String) -> Unit) {
-    if (!Config.MODO_DEMO) {
+    if (!Config.modoDemoEnUi()) {
         DetallePersistido(lobbyId, onVolver, onCheckIn)
         return
     }
@@ -77,7 +78,7 @@ private fun DetalleDestino(lobbyId: String, onVolver: () -> Unit, onCheckIn: (St
     val lobby = remember(lobbyId) { FakeData.lobbies.firstOrNull { it.id == lobbyId } }
     // En modo demo el evento se presenta como "hoy", igual que en Check-in.
     val datos = remember(lobby) {
-        lobby?.let { detalleLobbyUi(it, usuario, if (Config.MODO_DEMO) it.fechaHora.toLocalDate() else LocalDate.now()) }
+        lobby?.let { detalleLobbyUi(it, usuario, it.fechaHora.toLocalDate()) }
     }
     val accionInicial = remember(lobby) { lobby?.let { accionPorDefecto(it, usuario) } ?: AccionDetalle.UNIRME }
 
@@ -153,7 +154,7 @@ private fun DetalleDestino(lobbyId: String, onVolver: () -> Unit, onCheckIn: (St
             reintentando = true
         },
         snackbarHostState = snackbar,
-        selectorDemo = if (Config.MODO_DEMO && datos != null) {
+        selectorDemo = if (Config.modoDemoEnUi() && datos != null) {
             {
                 val etiquetas = AccionDetalle.entries.map { it.etiqueta } +
                     listOf(EtiquetaCargando, EtiquetaError, EtiquetaMenu)
@@ -203,7 +204,7 @@ private fun DetalleDestino(lobbyId: String, onVolver: () -> Unit, onCheckIn: (St
                 // Si falló o se cerró sin enviar, se conserva el borrador para el siguiente intento.
                 if (reporte.envio == EnvioReporte.ENVIANDO) reporte = reporte.copy(envio = EnvioReporte.ERROR)
             },
-            selectorDemo = if (Config.MODO_DEMO) {
+            selectorDemo = if (Config.modoDemoEnUi()) {
                 {
                     DemoEstadoSelector(
                         estados = VarianteReporte.entries.map { it.etiqueta },
@@ -231,11 +232,14 @@ private fun DetallePersistido(lobbyId: String, onVolver: () -> Unit, onCheckIn: 
     val contenido = state as? DetalleUiState.Contenido
     val lobby = contenido?.lobbyPersistido
     val usuarioId = contenido?.usuarioActualId
-    val ubicacionPublica = lobby?.takeIf { it.esPublico() }?.ubicacion
-    val consulta = lobby?.let { ConsultaClima.desde(it, it.zona) }
+    val resumen = lobby?.resumen
+    val consulta = resumen?.let(ConsultaClima::desde)
+    val ubicacionPublica = if (consulta?.esPublica == true && resumen.nombreLugar != null) {
+        Ubicacion(consulta.latitud, consulta.longitud, resumen.nombreLugar, lobby.direccion.orEmpty(), lobby.referencia.orEmpty())
+    } else null
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var menu by rememberSaveable(lobbyId) { mutableStateOf(false) }
+    var menu by rememberSaveable(lobbyId, usuarioId) { mutableStateOf(false) }
 
     LaunchedEffect(lobbyId) { vm.cargar(lobbyId) }
     LaunchedEffect(consulta) { climaVm.cargar(consulta) }
@@ -287,19 +291,20 @@ private fun DetallePersistido(lobbyId: String, onVolver: () -> Unit, onCheckIn: 
         participacion = lobby?.let { actual ->
             {
                 Column {
-                    if (actual.organizador.id == usuarioId && !actual.esPublico() && actual.codigoInvitacion.isNotBlank()) {
-                        Text("ID del lobby: ${actual.id}")
-                        Text("Código de invitación: ${actual.codigoInvitacion}")
+                    val esOrganizador = actual.resumen.organizadorId == usuarioId
+                    if (esOrganizador && actual.resumen.visibilidad == Visibilidad.PRIVADO) {
+                        Text("ID del lobby: ${actual.resumen.id}")
+                        Text(actual.codigoInvitacion?.let { "Código de invitación: $it" } ?: "Código de invitación no disponible.")
                     }
-                    val inscripcion = actual.participaciones.firstOrNull { it.participante.id == usuarioId }
+                    val inscripcion = actual.participantesVisibles?.firstOrNull { it.usuarioId == usuarioId }
                     if (inscripcion?.estado in setOf(EstadoParticipacion.PENDIENTE, EstadoParticipacion.CONFIRMADA)) {
                         TextButton(onClick = vm::cancelarParticipacion) { Text("Cancelar participación") }
                     }
-                    if (actual.organizador.id == usuarioId) {
-                        actual.participaciones.filter { it.estado == EstadoParticipacion.PENDIENTE }.forEach {
-                            Text(it.participante.nombre)
-                            TextButton(onClick = { vm.aprobarSolicitud(it.participante.id) }) { Text("Aprobar") }
-                            TextButton(onClick = { vm.rechazarSolicitud(it.participante.id) }) { Text("Rechazar") }
+                    if (esOrganizador) {
+                        actual.participantesVisibles.orEmpty().filter { it.estado == EstadoParticipacion.PENDIENTE }.forEach {
+                            Text(it.nombre ?: "Participante")
+                            TextButton(onClick = { vm.aprobarSolicitud(it.usuarioId) }) { Text("Aprobar") }
+                            TextButton(onClick = { vm.rechazarSolicitud(it.usuarioId) }) { Text("Rechazar") }
                         }
                     }
                 }

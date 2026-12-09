@@ -13,7 +13,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -33,31 +34,31 @@ class MisLobbiesViewModel(
         .map { it?.id }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
+            started = SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
             initialValue = null,
         )
 
-    val uiState: StateFlow<MisLobbiesUiState> = recargaTrigger
-        .flatMapLatest {
-            combine(
-                identidadLocal.observarUsuarioActual(),
-                repository.observarMisLobbies(),
-            ) { usuario, resultado ->
-                when (resultado) {
-                    is Resultado.Error -> MisLobbiesUiState.Error
-                    is Resultado.Exito -> {
-                        if (usuario == null) {
-                            MisLobbiesUiState.Contenido(emptyList(), emptyList())
-                        } else {
-                            misLobbiesDe(usuario, resultado.datos)
+    val uiState: StateFlow<MisLobbiesUiState> = identidadLocal.observarUsuarioActual()
+        .flatMapLatest { usuario ->
+            if (usuario == null) {
+                flowOf(MisLobbiesUiState.Contenido(emptyList(), emptyList()))
+            } else {
+                recargaTrigger.flatMapLatest {
+                    repository.observarMisLobbies().map { resultado ->
+                        when (resultado) {
+                            is Resultado.Error -> MisLobbiesUiState.Error
+                            is Resultado.Exito -> misLobbiesDesdeResumenes(
+                                usuario.id,
+                                resultado.datos.filter { it.usuarioIdConsulta == usuario.id },
+                            )
                         }
-                    }
+                    }.onStart { emit(MisLobbiesUiState.Cargando) }
                 }
             }
         }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
+            started = SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
             initialValue = MisLobbiesUiState.Cargando,
         )
 

@@ -4,19 +4,19 @@
 
 ## Descripción general
 
-VamosPues es una aplicación Android para encontrar y organizar encuentros grupales como partidos de fútbol o vóley, salidas al cine y partidas de juegos de mesa. Es un proyecto académico de **Programación 3**. La versión **0.2.0** cierra el segundo parcial con la integración P-13 de APIs REST, persistencia local con Room y arquitectura MVVM.
+VamosPues es una aplicación Android para encontrar y organizar encuentros grupales como partidos de fútbol o vóley, salidas al cine y partidas de juegos de mesa. Es un proyecto académico de **Programación 3**. La versión **0.2.0** corresponde a la entrega P-13. La rama de integración P-09 conecta el dominio a SQLite Cloud mediante REST y conserva MVVM y las cachés auxiliares. [Integración final](docs/api/INTEGRACION_FINAL.md).
 
 ## Funcionalidades implementadas
 
 - **Explorar** muestra lobbies públicos activos y permite filtrarlos por categoría. Las opciones de 2, 5 y 10 km requieren un origen válido para aplicar el filtro.
-- **Crear lobby** guarda el encuentro con una categoría del catálogo local, fecha, hora, lugar, privacidad, tipo de acceso y cupo. El catálogo se inicializa de forma idempotente en Room.
+- **Crear lobby** usa el catálogo remoto y publica el encuentro con fecha, hora, lugar, privacidad, tipo de acceso y cupo.
 - **Detalle** muestra el estado, las personas inscritas y los cupos disponibles. Admite inscripción directa, solicitud con aprobación, cancelación y resolución de solicitudes por el organizador. Se puede usar un código de invitación privada desde Perfil.
 - **Mis lobbies** separa los encuentros creados de las participaciones de la identidad seleccionada. Los registros se conservan entre sesiones.
-- **Identidades locales y revisión de prueba** permiten elegir un perfil de la instalación. En debug, un revisor seleccionado explícitamente puede aprobar o rechazar publicaciones pendientes.
+- **Identidades remotas de prueba** permiten elegir un perfil provisionado. En DEBUG, un revisor seleccionado explícitamente puede aprobar o rechazar publicaciones pendientes.
 - **Ubicación** ofrece búsqueda, autocompletado y selección de lugares en Crear lobby, además de mapas estáticos. Detalle ofrece «Cómo llegar» para destinos públicos mediante una aplicación de mapas compatible.
 - **Feriados y pronósticos** muestran avisos para la fecha elegida al crear y un pronóstico para la hora del encuentro público en Detalle, cuando hay datos disponibles.
-- **Check-in demo** genera imágenes QR de prueba. En modo normal, la pantalla consulta el estado guardado de la participación.
-- **Sin conexión**, los lobbies y las participaciones siguen disponibles en Room. Las consultas externas pueden recuperar resultados almacenados mientras su caché esté dentro de la retención.
+- **Check-in demo** muestra un patrón QR local. En modo normal, la pantalla lee el estado remoto de la participación cuando está disponible.
+- **Sin conexión**, el dominio muestra un error y permite reintentar. Las consultas auxiliares pueden recuperar caché según la retención de cada proveedor.
 
 ## Tecnologías
 
@@ -33,9 +33,9 @@ VamosPues es una aplicación Android para encontrar y organizar encuentros grupa
 | View | Los composables renderizan el estado y envían eventos. Los grafos conectan pantallas, argumentos y dependencias. |
 | ViewModel | Coordina eventos, validación de presentación y operaciones asíncronas. Expone el estado observable. |
 | UiState | Representa contenido, carga, errores y otros estados que necesita la pantalla. |
-| Repository | Aplica las reglas de acceso y escritura, coordina las consultas externas y mantiene Room como fuente local de verdad cuando corresponde. |
+| Repository | Aplica las reglas de acceso y escritura, coordina lecturas y comandos de SQLite Cloud para el dominio y usa Room en las cachés auxiliares. |
 | RemoteDataSource | Ejecuta la consulta a un proveedor y traduce fallos de red o de respuesta. |
-| ApiService | Declara las operaciones HTTP de Retrofit. Los servicios comparten el cliente OkHttp del proyecto. |
+| ApiService | Declara las operaciones HTTP de Retrofit. VamosPues deriva un cliente OkHttp con Bearer aislado para su origen. |
 | DTO | Representa el formato de la respuesta externa. |
 | Mapper | Convierte entre DTO, modelo y entidad según el flujo y rehidrata los agregados persistidos. |
 | Model | Define el dominio, incluidas las relaciones y reglas de lobbies y participaciones. |
@@ -43,7 +43,7 @@ VamosPues es una aplicación Android para encontrar y organizar encuentros grupa
 | DAO | Declara lecturas observables, escrituras y operaciones transaccionales. |
 | Database | Agrupa entidades y DAO, versiona el esquema y aplica las migraciones correspondientes. |
 
-`VamosPuesDependencias` es el contenedor de inyección manual. Comparte los repositorios de lobbies, ubicación, calendario, clima y QR, junto con la identidad local. Las factories entregan esas dependencias a los ViewModels.
+`VamosPuesDependencias` es el contenedor de inyección manual. Comparte los repositorios de lobbies, ubicación, calendario, clima y QR, junto con una sesión remota de prueba en memoria. Las factories entregan esas dependencias a los ViewModels.
 
 ```mermaid
 flowchart LR
@@ -68,23 +68,24 @@ flowchart LR
 
 | Proveedor | Uso en la app | Almacenamiento y atribución |
 |---|---|---|
+| SQLite Cloud | 26 operaciones para usuarios, categorías, lobbies, moderación y participaciones. | Fuente del dominio remoto. [OpenAPI 0.3.0](docs/api/openapi.yaml). |
 | [Geoapify](https://www.geoapify.com/) | Búsqueda y autocompletado en Crear lobby. Mapas estáticos en Crear lobby y Detalle. | Los resultados de búsqueda se guardan en `location.db`. Las imágenes del mapa se muestran al cargarlas. Créditos a Geoapify, [OpenStreetMap](https://www.openstreetmap.org/copyright) y la fuente indicada por el resultado. |
 | [Calendarific](https://calendarific.com/) | Feriados para la fecha seleccionada en Crear lobby. | Resultados por país y año en `calendar.db`. La interfaz muestra «Powered by Calendarific». |
 | [Open-Meteo](https://open-meteo.com/) | Pronóstico horario del encuentro público en Detalle, dentro del horizonte de siete días. | Pronósticos en `weather.db`. La interfaz muestra «Weather data by Open-Meteo.com». [Datos CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). |
-| [QR Server / goQR.me](https://goqr.me/api/) | Generación de PNG en Check-in demo. | Archivos en la caché interna de la app. Servicio de generación provisto por QR Server. |
+| [QR Server / goQR.me](https://goqr.me/api/) | Integración de generación de PNG conservada. Check-in demo muestra un patrón local. | Archivos en la caché interna de la app. Servicio de generación provisto por QR Server. |
 
 ## Persistencia de datos
 
 | Base Room | Versión | Tablas | Responsabilidad y política |
 |---|---:|---|---|
-| `vamospues.db` | 1 | `usuarios`, `categorias`, `lobbies`, `participaciones` | Datos permanentes del dominio, sin caducidad por tiempo. |
+| `vamospues.db` | 1 | `usuarios`, `categorias`, `lobbies`, `participaciones` | Implementación histórica conservada para pruebas y referencia. El flujo normal usa SQLite Cloud. |
 | `location.db` | 2 | `location_cache`, `location_cache_state` | Búsquedas de ubicación. Vigencia de 24 horas y retención de 30 días. |
 | `calendar.db` | 1 | `holidays`, `holiday_cache_state` | Feriados por país y año. Vigencia de 7 días y retención de 30 días. |
 | `weather.db` | 1 | `weather_cache`, `weather_cache_state` | Pronósticos por coordenadas. Vigencia de 60 minutos para una consulta completa y retención de 7 días. |
 
 La vigencia determina cuándo una consulta puede requerir actualización. La retención permite recuperar caché anterior cuando el proveedor falla o falta conexión, según el repositorio. Las tres cachés de proveedores se pueden reconstruir. Los esquemas Room se versionan en [`app/schemas`](app/schemas/).
 
-Los PNG del QR demo se guardan en `cacheDir/qr_demo`, fuera de Room. El repositorio reutiliza archivos válidos sin un vencimiento propio por fecha. La recarga puede forzarse y la caché puede limpiarse.
+La integración de QR Server conserva su caché de PNG en `cacheDir/qr_demo`, fuera de Room. El repositorio reutiliza archivos válidos sin un vencimiento propio por fecha. La recarga puede forzarse y la caché puede limpiarse.
 
 ## Estructura del proyecto
 
@@ -132,14 +133,14 @@ app/
    MODO_DEMO=false
    ```
 
-   Mantén ese archivo fuera de Git. Las claves se incorporan a `BuildConfig` y se pueden extraer del APK. Usa claves autorizadas para clientes Android.
+   Mantén ese archivo fuera de Git. Las claves auxiliares de Geoapify y Calendarific se incorporan a `BuildConfig` y se pueden extraer del APK. La credencial de SQLite Cloud se introduce en la actividad DEBUG y vive en memoria.
 4. Compila con `./gradlew assembleDebug` en macOS o Linux, o con `.\gradlew.bat assembleDebug` en Windows. Para instalar y abrir la app desde Android Studio, ejecuta la configuración `app`.
 
 ## Modo normal y modo demo
 
-- **Normal** es el modo predeterminado. Las pantallas coordinan eventos mediante ViewModels y repositorios y observan los datos de Room. En **Perfil**, selecciona **Perfil de prueba 1** o **Perfil de prueba 2** antes de crear o participar. Estas identidades pertenecen a la instalación y se eligen de nuevo al reiniciar.
-- **Revisión local en debug** se habilita en **Perfil → Elegir revisor local de prueba → Revisar publicaciones**, con el modo demo desactivado. Es una herramienta de revisión académica local. La autenticación real queda pendiente.
-- **Demo** se habilita con `MODO_DEMO=true` en `local.properties` y recompilando debug. Usa ejemplos y selectores de variantes para mostrar interacciones simuladas, incluido el QR de demostración. Las acciones de demo se mantienen separadas de los datos permanentes.
+- **Normal** es el modo predeterminado. Para probar SQLite Cloud, ejecuta `debug` con `MODO_DEMO=false`, abre **VamosPues · Credencial DEBUG** desde el lanzador, activa la credencial autorizada y pulsa **Ir a VamosPues**. En **Perfil**, elige un perfil de prueba ya provisionado. La credencial y la selección viven en memoria del proceso.
+- **Revisión de prueba en DEBUG** se abre en **Perfil → Elegir revisor de prueba → Revisar publicaciones**. SQLite Cloud evalúa las operaciones; la credencial compartida y los perfiles de prueba no proporcionan autenticación individual.
+- **Demo** se habilita con `MODO_DEMO=true` en `local.properties` y recompilando debug. Usa ejemplos y selectores de variantes para mostrar interacciones simuladas, incluido el QR de demostración. Demo y previews usan datos de ejemplo y no consultan SQLite Cloud.
 
 ## Navegación
 
@@ -151,7 +152,7 @@ app/
 | `moderacion/{lobbyId}` | Resultado de publicación asociado al ID guardado en modo normal. En demo el argumento selecciona la variante visual. |
 | `detalle/{lobbyId}` | Detalle autorizado desde Explorar, Mis lobbies o el resultado de publicación. El menú incluye Reportar, con envío remoto pendiente y hoja de ejemplo en demo. |
 | `checkin/{lobbyId}` | Estado de asistencia desde Detalle. La generación de QR y los ejemplos de validación solo se usan en demo. |
-| `perfil` | Identidad local, historial, invitaciones y acceso a revisión de prueba en debug. |
+| `perfil` | Identidad remota de prueba, historial, invitaciones y acceso a revisión de prueba en debug. |
 | `admin` | Cola de revisión autorizada en debug. Las demás funciones administrativas son de demostración. |
 | `chat` | Pantalla provisional en modo normal y conversación de ejemplo en demo. |
 
@@ -162,6 +163,7 @@ En macOS o Linux:
 ```bash
 ./gradlew assembleDebug
 ./gradlew testDebugUnitTest
+./gradlew compileReleaseKotlin
 ./gradlew connectedDebugAndroidTest
 ```
 
@@ -171,7 +173,7 @@ Las pruebas unitarias usan JUnit y MockWebServer para simular respuestas HTTP. L
 
 ## Estado actual y trabajo futuro
 
-La v0.2.0 entrega la fase REST, Room y MVVM. Las fases **P-14 a P-19** quedan fuera del alcance de esta entrega académica. El trabajo futuro incluye:
+La integración P-09 mantiene SQLite Cloud como fuente del dominio en DEBUG. El API no devuelve el código de invitación ni el karma del organizador en Detalle. Mis lobbies no incluye ubicación ni check-in propio. El trabajo futuro incluye:
 
 - Firebase Authentication y Cloud Firestore.
 - Google Maps Compose y Fused Location Provider.

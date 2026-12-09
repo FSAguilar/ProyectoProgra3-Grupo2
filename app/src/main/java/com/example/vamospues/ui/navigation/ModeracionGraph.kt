@@ -35,7 +35,7 @@ fun NavGraphBuilder.moderacionGraph(
         val volver = onVolver ?: { regreso?.onBackPressed(); Unit }
         var titulo: String? = null
         var resumen: String? = null
-        val estado = if (Config.MODO_DEMO) {
+        val estado = if (Config.modoDemoEnUi()) {
             argumento
         } else {
             val vm: DetalleViewModel = viewModel(factory = DetalleViewModel.factory(LocalContext.current))
@@ -53,7 +53,7 @@ fun NavGraphBuilder.moderacionGraph(
                 is DetalleUiState.Contenido -> {
                     titulo = actual.lobby.titulo
                     resumen = actual.lobby.resumen
-                    when (actual.lobbyPersistido?.estadoActual) {
+                    when (actual.lobbyPersistido?.resumen?.estado) {
                     is com.example.vamospues.model.estado.PendienteModeracion -> "PENDIENTE_REVISION"
                     is com.example.vamospues.model.estado.Bloqueado -> "RECHAZADO"
                     else -> "APROBADO"
@@ -68,10 +68,10 @@ fun NavGraphBuilder.moderacionGraph(
             estadoInicial = estado,
             tituloLobby = titulo,
             resumenLobby = resumen,
-            lobbyId = if (Config.MODO_DEMO) "lobby-1" else argumento,
+            lobbyId = if (Config.modoDemoEnUi()) "lobby-1" else argumento,
             onVolverExplorar = onVolverExplorar,
             onVerLobby = onVerLobby,
-            onEditarLobby = if (Config.MODO_DEMO) onEditarLobby else {
+            onEditarLobby = if (Config.modoDemoEnUi()) onEditarLobby else {
                 { _ -> scope.launch { snackbar.showSnackbar("Los lobbies rechazados todavía no se pueden editar.") }; Unit }
             },
             onBackClick = volver

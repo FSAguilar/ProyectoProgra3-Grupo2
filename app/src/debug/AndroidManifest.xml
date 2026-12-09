@@ -4,7 +4,8 @@
         <activity
             android:name=".VamosPuesCredentialActivity"
             android:exported="true"
-            android:label="VamosPues · Credencial DEBUG">
+            android:label="VamosPues · Credencial DEBUG"
+            android:taskAffinity="${applicationId}.credential">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
