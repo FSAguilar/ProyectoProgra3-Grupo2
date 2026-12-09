@@ -42,7 +42,6 @@ import com.example.vamospues.ui.screens.reportar.ReportarLobbySheet
 import com.example.vamospues.ui.screens.reportar.ReportarUiState
 import com.example.vamospues.ui.screens.reportar.VarianteReporte
 import com.example.vamospues.ui.screens.reportar.conVariante
-import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -71,7 +70,7 @@ fun NavGraphBuilder.detalleGraph(onCheckIn: (String) -> Unit, onVolver: (() -> U
 
 @Composable
 private fun DetalleDestino(lobbyId: String, onVolver: () -> Unit, onCheckIn: (String) -> Unit) {
-    if (!Config.MODO_DEMO) {
+    if (!Config.modoDemoEnUi()) {
         DetallePersistido(lobbyId, onVolver, onCheckIn)
         return
     }
@@ -79,7 +78,7 @@ private fun DetalleDestino(lobbyId: String, onVolver: () -> Unit, onCheckIn: (St
     val lobby = remember(lobbyId) { FakeData.lobbies.firstOrNull { it.id == lobbyId } }
     // En modo demo el evento se presenta como "hoy", igual que en Check-in.
     val datos = remember(lobby) {
-        lobby?.let { detalleLobbyUi(it, usuario, if (Config.MODO_DEMO) it.fechaHora.toLocalDate() else LocalDate.now()) }
+        lobby?.let { detalleLobbyUi(it, usuario, it.fechaHora.toLocalDate()) }
     }
     val accionInicial = remember(lobby) { lobby?.let { accionPorDefecto(it, usuario) } ?: AccionDetalle.UNIRME }
 
@@ -155,7 +154,7 @@ private fun DetalleDestino(lobbyId: String, onVolver: () -> Unit, onCheckIn: (St
             reintentando = true
         },
         snackbarHostState = snackbar,
-        selectorDemo = if (Config.MODO_DEMO && datos != null) {
+        selectorDemo = if (Config.modoDemoEnUi() && datos != null) {
             {
                 val etiquetas = AccionDetalle.entries.map { it.etiqueta } +
                     listOf(EtiquetaCargando, EtiquetaError, EtiquetaMenu)
@@ -205,7 +204,7 @@ private fun DetalleDestino(lobbyId: String, onVolver: () -> Unit, onCheckIn: (St
                 // Si falló o se cerró sin enviar, se conserva el borrador para el siguiente intento.
                 if (reporte.envio == EnvioReporte.ENVIANDO) reporte = reporte.copy(envio = EnvioReporte.ERROR)
             },
-            selectorDemo = if (Config.MODO_DEMO) {
+            selectorDemo = if (Config.modoDemoEnUi()) {
                 {
                     DemoEstadoSelector(
                         estados = VarianteReporte.entries.map { it.etiqueta },

@@ -38,6 +38,6 @@ class IdentidadesDePrueba(
     override fun salir() = identidad.seleccionarUsuario(null)
 
     companion object {
-        const val ID_REVISOR = "revisor-local-prueba"
+        const val ID_REVISOR = ID_REVISOR_DE_PRUEBA
     }
 }

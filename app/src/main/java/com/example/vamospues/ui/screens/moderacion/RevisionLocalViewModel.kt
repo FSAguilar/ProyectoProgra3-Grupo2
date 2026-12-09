@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.vamospues.BuildConfig
-import com.example.vamospues.data.IdentidadesDePrueba
+import com.example.vamospues.data.ID_REVISOR_DE_PRUEBA
 import com.example.vamospues.data.VamosPuesDependencias
 import com.example.vamospues.data.lobbies.IdentidadLocal
 import com.example.vamospues.data.lobbies.LobbiesRepository
@@ -31,8 +31,8 @@ class RevisionLocalViewModel(
     identidad: IdentidadLocal,
 ) : ViewModel() {
     val uiState = identidad.observarUsuarioActual().flatMapLatest { usuario ->
-        if (!BuildConfig.DEBUG || usuario?.id != IdentidadesDePrueba.ID_REVISOR || usuario.estado != EstadoCuenta.ACTIVA) {
-            flowOf(RevisionLocalUiState("Selecciona un revisor local autorizado."))
+        if (!BuildConfig.DEBUG || usuario?.id != ID_REVISOR_DE_PRUEBA || usuario.estado != EstadoCuenta.ACTIVA) {
+            flowOf(RevisionLocalUiState("Selecciona un revisor de prueba autorizado."))
         } else {
             repository.observarPendientesRevision().map { resultado ->
                 when (resultado) {

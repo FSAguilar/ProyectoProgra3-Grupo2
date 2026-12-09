@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.vamospues.Config
 import com.example.vamospues.data.FakeData
 import com.example.vamospues.model.enums.EstadoCuenta
-import com.example.vamospues.data.QrRepository
 import com.example.vamospues.data.VamosPuesDependencias
 import com.example.vamospues.data.lobbies.IdentidadLocal
 import com.example.vamospues.data.lobbies.LobbiesRepository
@@ -44,7 +43,6 @@ private data class EstadoInternoCheckIn(
 class CheckInViewModel(
     private val lobbyRepository: LobbiesRepository,
     private val identidadLocal: IdentidadLocal,
-    private val qrRepository: QrRepository,
     private val esModoDemo: Boolean = Config.MODO_DEMO,
     private val clock: Clock = Clock.system(ZoneId.of(CodigosEstado.ZONA_BOLIVIA)),
 ) : ViewModel() {
@@ -55,7 +53,6 @@ class CheckInViewModel(
 
     private var cicloRenovacion = 0
     private var ultimoLobbyQrId: String? = null
-    private var jobQr: Job? = null
     private var jobTemporizador: Job? = null
     private var jobSimulacionDemo: Job? = null
 
@@ -171,7 +168,7 @@ class CheckInViewModel(
                             val sinQr = estadoInterno.value.qrState is QrCheckInUiState.Inactivo
                             if (cambioLobby || sinQr) {
                                 ultimoLobbyQrId = lobbyId
-                                cargarQrDemo(lobbyId, forzarRecarga = false)
+                                mostrarQrDemo()
                                 iniciarTemporizadorDemo()
                             }
                         } else if (estado != CheckInUiState.ORGANIZADOR) {
@@ -245,7 +242,7 @@ class CheckInViewModel(
 
     fun onRenovarCodigo() {
         if (!esModoDemo) return
-        val lobbyId = uiState.value.lobby?.id ?: lobbyIdActual.value ?: return
+        if (uiState.value.lobby == null && lobbyIdActual.value == null) return
         cicloRenovacion += 1
         estadoInterno.update {
             it.copy(
@@ -254,14 +251,14 @@ class CheckInViewModel(
                 mensajePendiente = null,
             )
         }
-        cargarQrDemo(lobbyId, forzarRecarga = true)
+        mostrarQrDemo()
         iniciarTemporizadorDemo()
     }
 
     fun reintentarQr() {
         if (!esModoDemo) return
-        val lobbyId = uiState.value.lobby?.id ?: lobbyIdActual.value ?: return
-        cargarQrDemo(lobbyId, forzarRecarga = true)
+        if (uiState.value.lobby == null && lobbyIdActual.value == null) return
+        mostrarQrDemo()
     }
 
     fun seleccionarEstadoDemo(nuevoEstado: CheckInUiState) {
@@ -284,7 +281,7 @@ class CheckInViewModel(
                 if (estadoInterno.value.qrState is QrCheckInUiState.Inactivo ||
                     estadoInterno.value.qrState is QrCheckInUiState.Error
                 ) {
-                    cargarQrDemo(lobbyId, forzarRecarga = false)
+                    mostrarQrDemo()
                 }
                 iniciarTemporizadorDemo()
             }
@@ -293,26 +290,8 @@ class CheckInViewModel(
         }
     }
 
-    private fun cargarQrDemo(lobbyId: String, forzarRecarga: Boolean) {
-        if (!esModoDemo) return
-        jobQr?.cancel()
-        val payloadPublico = "vamospues-demo-qr-$cicloRenovacion"
-        estadoInterno.update { it.copy(qrState = QrCheckInUiState.Cargando) }
-        jobQr = viewModelScope.launch {
-            // El QR de demostración nunca registra asistencia ni escribe en Room.
-            val resultado = qrRepository.obtenerQrBitmap(
-                identificadorPublico = payloadPublico,
-                forzarRecarga = forzarRecarga,
-            )
-            estadoInterno.update { actual ->
-                actual.copy(
-                    qrState = when (resultado) {
-                        is Resultado.Exito -> QrCheckInUiState.Listo(resultado.datos)
-                        is Resultado.Error -> QrCheckInUiState.Error(resultado.mensaje)
-                    },
-                )
-            }
-        }
+    private fun mostrarQrDemo() {
+        estadoInterno.update { it.copy(qrState = QrCheckInUiState.Listo(crearBitmapDemoQr(cicloRenovacion))) }
     }
 
     private fun iniciarTemporizadorDemo() {
@@ -331,7 +310,6 @@ class CheckInViewModel(
     }
 
     private fun cancelarTrabajosDemo() {
-        jobQr?.cancel()
         jobTemporizador?.cancel()
         jobSimulacionDemo?.cancel()
     }
@@ -345,7 +323,6 @@ class CheckInViewModel(
                     return CheckInViewModel(
                         lobbyRepository = dependencias.lobbyRepository,
                         identidadLocal = dependencias.identidadLocal,
-                        qrRepository = dependencias.qrRepository,
                     ) as T
                 }
             }

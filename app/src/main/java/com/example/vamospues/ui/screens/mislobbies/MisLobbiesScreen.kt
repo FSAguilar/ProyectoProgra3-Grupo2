@@ -31,6 +31,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,6 +46,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.vamospues.Config
+import com.example.vamospues.data.FakeData
 import com.example.vamospues.model.Categoria
 import com.example.vamospues.model.Usuario
 import com.example.vamospues.model.enums.NivelHabilidad
@@ -82,19 +88,34 @@ fun MisLobbiesScreen(
     onExplorar: () -> Unit,
     onCrearLobby: (() -> Unit)? = null,
     onVolver: (() -> Unit)? = null,
-    viewModel: MisLobbiesViewModel = viewModel(factory = MisLobbiesViewModel.factory(LocalContext.current)),
+    viewModel: MisLobbiesViewModel? = null,
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val tab by viewModel.tab.collectAsStateWithLifecycle()
-    val usuarioActualId by viewModel.usuarioActualId.collectAsStateWithLifecycle()
+    if (Config.modoDemoEnUi()) {
+        var tab by rememberSaveable { mutableStateOf(MisLobbiesTab.CREADOS) }
+        MisLobbiesScreen(
+            state = remember { misLobbiesDe(FakeData.usuarioActual, FakeData.lobbies) },
+            tab = tab,
+            onTabSelected = { tab = it },
+            onLobbyClick = onLobbyClick,
+            onExplorar = onExplorar,
+            onReintentar = {},
+            onCrearLobby = onCrearLobby,
+            onVolver = onVolver,
+        )
+        return
+    }
+    val modelo = viewModel ?: viewModel(factory = MisLobbiesViewModel.factory(LocalContext.current))
+    val state by modelo.uiState.collectAsStateWithLifecycle()
+    val tab by modelo.tab.collectAsStateWithLifecycle()
+    val usuarioActualId by modelo.usuarioActualId.collectAsStateWithLifecycle()
 
     MisLobbiesScreen(
         state = state,
         tab = tab,
-        onTabSelected = viewModel::seleccionarTab,
+        onTabSelected = modelo::seleccionarTab,
         onLobbyClick = onLobbyClick,
         onExplorar = onExplorar,
-        onReintentar = viewModel::reintentar,
+        onReintentar = modelo::reintentar,
         selectorDemo = null,
         onCrearLobby = onCrearLobby,
         onVolver = onVolver,

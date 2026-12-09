@@ -224,7 +224,7 @@ private fun FormularioCrearLobby(
     publicacion: CrearLobbyUiState = CrearLobbyUiState(),
     onEditar: (((BorradorCrearLobby) -> BorradorCrearLobby) -> Unit)? = null,
 ) {
-    val demo = enPreview || Config.MODO_DEMO
+    val demo = enPreview || Config.modoDemoEnUi()
     val vacioInicial = !demo || varianteInicial == CrearLobbyVariant.VACIO
     val hoy = if (enPreview) LocalDate.of(2026, 11, 18) else LocalDate.now(zonaDelEvento)
     val fechaInicial = hoy.plusDays(1).toEpochDay()

@@ -124,7 +124,7 @@ class RemoteLobbyRepository(
         }
 
     private fun puedeRevisar(actor: Usuario): Boolean =
-        BuildConfig.DEBUG && actor.id == IdentidadesDePrueba.ID_REVISOR && actor.estado == EstadoCuenta.ACTIVA
+        BuildConfig.DEBUG && actor.id == ID_REVISOR_DE_PRUEBA && actor.estado == EstadoCuenta.ACTIVA
 
     private suspend fun consultarDetalle(lobbyId: String, actor: Usuario): Resultado<DetalleLobbyRemoto?> =
         protegido {

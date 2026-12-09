@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.vamospues.data.lobbies.IdentidadLocal
 import com.example.vamospues.data.lobbies.LobbiesRepository
 import com.example.vamospues.data.remote.RetrofitClient
+import com.example.vamospues.data.remote.vamospues.common.VamosPuesCredentialProvider
 import com.example.vamospues.data.remote.vamospues.categorias.CategoriasApiService
 import com.example.vamospues.data.remote.vamospues.categorias.CategoriasRemoteDataSource
 import com.example.vamospues.data.remote.vamospues.lobbies.read.LobbiesLecturaApiService
@@ -66,8 +67,10 @@ class RemoteLobbyRepositoryTest {
         override fun observarUsuarioActual() = actor
         override suspend fun obtenerUsuarioActual() = actor.value
     }
-    private val repository by lazy {
-        val retrofit = RetrofitClient.crearVamosPues(server.url("/v2/")) { "credencial-ficticia" }
+    private val repository by lazy { crearRepositorio { "credencial-ficticia" } }
+
+    private fun crearRepositorio(credencial: VamosPuesCredentialProvider): RemoteLobbyRepository {
+        val retrofit = RetrofitClient.crearVamosPues(server.url("/v2/"), credencial)
         val lecturas = LobbyLecturasRemotas(
             CategoriasRemoteDataSource(retrofit.create(CategoriasApiService::class.java)),
             LobbiesLecturaRemoteDataSource(retrofit.create(LobbiesLecturaApiService::class.java)),
@@ -75,7 +78,7 @@ class RemoteLobbyRepositoryTest {
         val participaciones = ParticipacionComandosRemotos(
             ParticipacionesRemoteDataSource(retrofit.create(ParticipacionesApiService::class.java)),
         )
-        RemoteLobbyRepository(
+        return RemoteLobbyRepository(
             identidad = identidad,
             lecturas = lecturas,
             lobbies = RemoteLobbyComandos(LobbiesWriteRemoteDataSource(retrofit.create(LobbiesWriteApiService::class.java))),
@@ -83,6 +86,26 @@ class RemoteLobbyRepositoryTest {
             participaciones = participaciones,
             detalle = DetalleLobbyEnsamblador(lecturas, participaciones),
         )
+    }
+
+    @Test
+    fun sinCredencialNoSaleHttpYSinConexionLasLecturasFallarSinRespaldo() = runBlocking {
+        val repoSinCredencial = crearRepositorio { null }
+        assertEquals(
+            Resultado.Error("El acceso a VamosPues no está disponible."),
+            repoSinCredencial.observarPublicosActivos().first(),
+        )
+        assertEquals(0, server.requestCount)
+
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        assertEquals(
+            Resultado.Error("No se pudo conectar con VamosPues."),
+            repository.observarPublicosActivos().first(),
+        )
+
+        server.enqueue(respuesta(200, "OK", "[]"))
+        assertEquals(Resultado.Exito(emptyList<ResumenLobby>()), repository.observarPublicosActivos().first())
+        assertEquals(2, server.requestCount)
     }
 
     @Test

@@ -33,7 +33,7 @@ private const val DemoraReintentoMs = 850L
 
 fun NavGraphBuilder.chatGraph() {
     composable(Rutas.CHAT) {
-        if (!com.example.vamospues.Config.MODO_DEMO) {
+        if (!Config.modoDemoEnUi()) {
             DestinoProvisional("Chat aún no disponible")
             return@composable
         }
@@ -82,7 +82,7 @@ private fun ChatDestino() {
     ChatScreen(
         state = state,
         tituloLobby = lobby?.titulo.orEmpty(),
-        confirmados = if (state == ChatUiState.Bloqueado && Config.MODO_DEMO) ConfirmadosDemoBloqueado else confirmados,
+        confirmados = if (state == ChatUiState.Bloqueado && Config.modoDemoEnUi()) ConfirmadosDemoBloqueado else confirmados,
         minimoConfirmados = MinimoConfirmados,
         borrador = borrador,
         onBorradorChange = { borrador = it },
@@ -115,7 +115,7 @@ private fun ChatDestino() {
             reintentando = true
         },
         snackbarHostState = snackbar,
-        selectorDemo = if (Config.MODO_DEMO) {
+        selectorDemo = if (Config.modoDemoEnUi()) {
             {
                 DemoEstadoSelector(
                     estados = estadosDemo.keys.toList(),

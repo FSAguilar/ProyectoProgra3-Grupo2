@@ -18,8 +18,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.vamospues.ui.screens.perfil.IdentidadPruebaViewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.example.vamospues.BuildConfig
 import com.example.vamospues.Config
 import com.example.vamospues.data.FakeData
+import com.example.vamospues.data.ID_REVISOR_DE_PRUEBA
 import com.example.vamospues.ui.components.DemoEstadoSelector
 import com.example.vamospues.ui.screens.perfil.PerfilScreen
 import com.example.vamospues.ui.screens.perfil.PerfilUiState
@@ -43,7 +45,12 @@ fun NavGraphBuilder.perfilGraph(onAdmin: () -> Unit) {
 
 @Composable
 private fun PerfilDestino(onAdmin: () -> Unit) {
-    if (!Config.MODO_DEMO) {
+    val demo = Config.modoDemoEnUi()
+    if (!demo) {
+        if (!BuildConfig.DEBUG) {
+            DestinoProvisional("Los perfiles remotos de prueba solo están disponibles en DEBUG.")
+            return
+        }
         val vm: IdentidadPruebaViewModel = viewModel(factory = IdentidadPruebaViewModel.factory(LocalContext.current))
         val perfil by vm.perfil.collectAsStateWithLifecycle()
         val usuario by vm.usuario.collectAsStateWithLifecycle()
@@ -52,22 +59,20 @@ private fun PerfilDestino(onAdmin: () -> Unit) {
         var lobbyId by rememberSaveable(usuario?.id) { mutableStateOf("") }
         var invitacion by rememberSaveable(usuario?.id) { mutableStateOf("") }
         val gestion: @Composable () -> Unit = {
-            Text("Selecciona un perfil local de prueba para esta sesión.")
+            Text("Selecciona un perfil remoto de prueba para esta sesión.")
             error?.let { Text(it) }
             TextButton(onClick = { vm.seleccionar(1) }) { Text("Perfil de prueba 1") }
             TextButton(onClick = { vm.seleccionar(2) }) { Text("Perfil de prueba 2") }
-            if (com.example.vamospues.BuildConfig.DEBUG) {
-                TextButton(onClick = { vm.seleccionar(3) }) { Text("Elegir revisor local de prueba") }
-                if (usuario?.id == com.example.vamospues.data.IdentidadesDePrueba.ID_REVISOR) {
-                    TextButton(onClick = onAdmin) { Text("Revisar publicaciones") }
-                }
+            TextButton(onClick = { vm.seleccionar(3) }) { Text("Elegir revisor de prueba") }
+            if (usuario?.id == ID_REVISOR_DE_PRUEBA) {
+                TextButton(onClick = onAdmin) { Text("Revisar publicaciones") }
             }
             TextButton(onClick = vm::salir) { Text("Quitar selección") }
             if (usuario != null) TextButton(onClick = { mostrarInvitacion = true }) { Text("Usar invitación") }
         }
         val perfilActual = perfil
         if (usuario == null || perfilActual == null) {
-            DestinoProvisional("Identidad local de prueba") { gestion() }
+            DestinoProvisional("Identidad remota de prueba") { gestion() }
         } else {
             val estadoVisible = if (perfilActual is PerfilUiState.Contenido && perfilActual.usuario.id != usuario?.id) {
                 PerfilUiState.Cargando
@@ -135,8 +140,8 @@ private fun PerfilDestino(onAdmin: () -> Unit) {
             variante = VariantePerfil.CARGANDO
             reintentando = true
         },
-        onAdmin = onAdmin.takeIf { Config.MODO_DEMO && variante == VariantePerfil.ADMIN },
-        selectorDemo = if (Config.MODO_DEMO) {
+        onAdmin = onAdmin.takeIf { demo && variante == VariantePerfil.ADMIN },
+        selectorDemo = if (demo) {
             {
                 DemoEstadoSelector(
                     estados = VariantePerfil.entries.map { it.etiqueta },

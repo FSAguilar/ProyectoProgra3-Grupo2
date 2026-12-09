@@ -72,13 +72,14 @@ fun ExplorarScreen(
     modifier: Modifier = Modifier,
     viewModel: ExplorarViewModel? = null,
 ) {
-    val modelo = if (Config.MODO_DEMO) null else viewModel ?: viewModel(factory = ExplorarViewModel.factory(LocalContext.current))
+    val demo = Config.modoDemoEnUi()
+    val modelo = if (demo) null else viewModel ?: viewModel(factory = ExplorarViewModel.factory(LocalContext.current))
     var categoriaDemo by rememberSaveable { mutableStateOf<String?>("Fútbol") }
     var radioDemo by rememberSaveable { mutableStateOf(RADIO_DEFECTO_KM) }
     val state = modelo?.uiState?.collectAsStateWithLifecycle()?.value ?: ExplorarUiState.Cargando(categoriaDemo, radioDemo)
     var varianteDemo by rememberSaveable { mutableStateOf<ExplorarUiVariant?>(null) }
 
-    val estadoMostrado = if (Config.MODO_DEMO) {
+    val estadoMostrado = if (demo) {
         aplicarVarianteDemo(state, varianteDemo ?: ExplorarUiVariant.CONTENIDO)
     } else {
         state
@@ -102,7 +103,7 @@ fun ExplorarScreen(
             modelo?.reintentar()
         },
         modifier = modifier,
-        selectorDemo = if (Config.MODO_DEMO) {
+        selectorDemo = if (demo) {
             {
                 val actual = varianteDemo ?: when (estadoMostrado) {
                     is ExplorarUiState.Cargando -> ExplorarUiVariant.CARGANDO

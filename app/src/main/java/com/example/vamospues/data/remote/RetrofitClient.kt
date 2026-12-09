@@ -1,5 +1,6 @@
 package com.example.vamospues.data.remote
 
+import com.example.vamospues.Config
 import com.example.vamospues.data.remote.vamospues.common.ApiEnvelopeConverter
 import com.example.vamospues.data.remote.vamospues.common.VamosPuesBearerInterceptor
 import com.example.vamospues.data.remote.vamospues.common.VamosPuesCredentialProvider
@@ -20,7 +21,9 @@ object RetrofitClient {
         .addConverterFactory(GsonConverterFactory.create())
         .build()
 
-    fun crearVamosPues(): Retrofit = crearVamosPues(vamosPuesUrl, VamosPuesDebugCredential)
+    fun crearVamosPues(): Retrofit = crearVamosPues(vamosPuesUrl) {
+        if (Config.MODO_DEMO) null else VamosPuesDebugCredential.obtener()
+    }
 
     internal fun crearVamosPues(
         baseUrl: HttpUrl,
