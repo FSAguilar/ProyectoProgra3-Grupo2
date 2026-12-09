@@ -1,6 +1,7 @@
 package com.example.vamospues.data
 
 import android.content.Context
+import com.example.vamospues.data.lobbies.LobbiesRepository
 import com.example.vamospues.data.local.calendar.CalendarDatabase
 import com.example.vamospues.data.local.lobby.IdentidadLocalDao
 import com.example.vamospues.data.local.VamosPuesDatabase
@@ -22,7 +23,7 @@ class VamosPuesDependencias private constructor(appContext: Context) {
     val database: VamosPuesDatabase = VamosPuesDatabase.obtenerInstancia(appContext)
     val identidadLocal: IdentidadLocalDao = IdentidadLocalDao(database.usuarioDao())
     val identidadesDePrueba = IdentidadesDePrueba(database, identidadLocal)
-    val lobbyRepository: LobbyRepository = LobbyRepository(
+    val lobbyRepository: LobbiesRepository = LobbyRepository(
         database = database,
         identidadLocal = identidadLocal,
         autoridadModeracion = com.example.vamospues.data.lobbies.AutoridadModeracionPorRol(

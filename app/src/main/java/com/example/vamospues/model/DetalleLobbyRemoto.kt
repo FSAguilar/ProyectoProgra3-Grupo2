@@ -6,4 +6,6 @@ data class DetalleLobbyRemoto(
     val referencia: String? = null,
     // null significa que la lectura de participaciones aún no se ha compuesto.
     val participantesVisibles: List<ParticipanteVisible>? = null,
+    val codigoInvitacion: String? = null,
+    val karmaOrganizador: Int? = null,
 )

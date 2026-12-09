@@ -46,11 +46,11 @@ private fun PerfilDestino(onAdmin: () -> Unit) {
     if (!Config.MODO_DEMO) {
         val vm: IdentidadPruebaViewModel = viewModel(factory = IdentidadPruebaViewModel.factory(LocalContext.current))
         val perfil by vm.perfil.collectAsStateWithLifecycle()
-        val usuario = perfil?.usuario
+        val usuario by vm.usuario.collectAsStateWithLifecycle()
         val error by vm.error.collectAsStateWithLifecycle()
-        var mostrarInvitacion by rememberSaveable { mutableStateOf(false) }
-        var lobbyId by rememberSaveable { mutableStateOf("") }
-        var invitacion by rememberSaveable { mutableStateOf("") }
+        var mostrarInvitacion by rememberSaveable(usuario?.id) { mutableStateOf(false) }
+        var lobbyId by rememberSaveable(usuario?.id) { mutableStateOf("") }
+        var invitacion by rememberSaveable(usuario?.id) { mutableStateOf("") }
         val gestion: @Composable () -> Unit = {
             Text("Selecciona un perfil local de prueba para esta sesión.")
             error?.let { Text(it) }
@@ -66,10 +66,20 @@ private fun PerfilDestino(onAdmin: () -> Unit) {
             if (usuario != null) TextButton(onClick = { mostrarInvitacion = true }) { Text("Usar invitación") }
         }
         val perfilActual = perfil
-        if (perfilActual == null) {
+        if (usuario == null || perfilActual == null) {
             DestinoProvisional("Identidad local de prueba") { gestion() }
         } else {
-            PerfilScreen(perfilActual, onReintentar = {}, mostrarMedallasDemo = false, gestionLocal = gestion)
+            val estadoVisible = if (perfilActual is PerfilUiState.Contenido && perfilActual.usuario.id != usuario?.id) {
+                PerfilUiState.Cargando
+            } else perfilActual
+            if (estadoVisible == PerfilUiState.Error) {
+                DestinoProvisional("No se pudo cargar el historial.") {
+                    TextButton(onClick = vm::reintentarPerfil) { Text("Reintentar") }
+                    gestion()
+                }
+            } else {
+                PerfilScreen(estadoVisible, onReintentar = vm::reintentarPerfil, mostrarMedallasDemo = false, gestionLocal = gestion)
+            }
         }
         if (mostrarInvitacion && usuario != null) {
             AlertDialog(

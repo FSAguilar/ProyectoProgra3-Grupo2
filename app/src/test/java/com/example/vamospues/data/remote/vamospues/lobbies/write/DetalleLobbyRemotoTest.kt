@@ -123,7 +123,7 @@ class DetalleLobbyRemotoTest {
         assertEquals("lobby-1", uiModel.id)
         assertEquals("Partida de Ajedrez", uiModel.titulo)
         assertEquals("Juan Carlos", uiModel.organizador)
-        assertEquals(0, uiModel.karmaOrganizador) // No inventa karma
+        assertEquals(null, uiModel.karmaOrganizador) // El contrato no expone karma
         assertEquals(2, uiModel.confirmados) // Conteo independiente del servidor
         assertEquals(4, uiModel.cupoMaximo)
         assertEquals(2, uiModel.cuposDisponibles)

@@ -31,6 +31,8 @@ import com.example.vamospues.Config
 import com.example.vamospues.data.FakeData
 import com.example.vamospues.ui.components.DemoEstadoSelector
 import com.example.vamospues.ui.screens.detalle.AccionDetalle
+import com.example.vamospues.model.Ubicacion
+import com.example.vamospues.model.enums.Visibilidad
 import com.example.vamospues.ui.screens.detalle.DetalleLobbyScreen
 import com.example.vamospues.ui.screens.detalle.DetalleUiState
 import com.example.vamospues.ui.screens.detalle.accionPorDefecto
@@ -231,11 +233,14 @@ private fun DetallePersistido(lobbyId: String, onVolver: () -> Unit, onCheckIn: 
     val contenido = state as? DetalleUiState.Contenido
     val lobby = contenido?.lobbyPersistido
     val usuarioId = contenido?.usuarioActualId
-    val ubicacionPublica = lobby?.takeIf { it.esPublico() }?.ubicacion
-    val consulta = lobby?.let { ConsultaClima.desde(it, it.zona) }
+    val resumen = lobby?.resumen
+    val consulta = resumen?.let(ConsultaClima::desde)
+    val ubicacionPublica = if (consulta?.esPublica == true && resumen.nombreLugar != null) {
+        Ubicacion(consulta.latitud, consulta.longitud, resumen.nombreLugar, lobby.direccion.orEmpty(), lobby.referencia.orEmpty())
+    } else null
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    var menu by rememberSaveable(lobbyId) { mutableStateOf(false) }
+    var menu by rememberSaveable(lobbyId, usuarioId) { mutableStateOf(false) }
 
     LaunchedEffect(lobbyId) { vm.cargar(lobbyId) }
     LaunchedEffect(consulta) { climaVm.cargar(consulta) }
@@ -287,19 +292,20 @@ private fun DetallePersistido(lobbyId: String, onVolver: () -> Unit, onCheckIn: 
         participacion = lobby?.let { actual ->
             {
                 Column {
-                    if (actual.organizador.id == usuarioId && !actual.esPublico() && actual.codigoInvitacion.isNotBlank()) {
-                        Text("ID del lobby: ${actual.id}")
-                        Text("Código de invitación: ${actual.codigoInvitacion}")
+                    val esOrganizador = actual.resumen.organizadorId == usuarioId
+                    if (esOrganizador && actual.resumen.visibilidad == Visibilidad.PRIVADO) {
+                        Text("ID del lobby: ${actual.resumen.id}")
+                        Text(actual.codigoInvitacion?.let { "Código de invitación: $it" } ?: "Código de invitación no disponible.")
                     }
-                    val inscripcion = actual.participaciones.firstOrNull { it.participante.id == usuarioId }
+                    val inscripcion = actual.participantesVisibles?.firstOrNull { it.usuarioId == usuarioId }
                     if (inscripcion?.estado in setOf(EstadoParticipacion.PENDIENTE, EstadoParticipacion.CONFIRMADA)) {
                         TextButton(onClick = vm::cancelarParticipacion) { Text("Cancelar participación") }
                     }
-                    if (actual.organizador.id == usuarioId) {
-                        actual.participaciones.filter { it.estado == EstadoParticipacion.PENDIENTE }.forEach {
-                            Text(it.participante.nombre)
-                            TextButton(onClick = { vm.aprobarSolicitud(it.participante.id) }) { Text("Aprobar") }
-                            TextButton(onClick = { vm.rechazarSolicitud(it.participante.id) }) { Text("Rechazar") }
+                    if (esOrganizador) {
+                        actual.participantesVisibles.orEmpty().filter { it.estado == EstadoParticipacion.PENDIENTE }.forEach {
+                            Text(it.nombre ?: "Participante")
+                            TextButton(onClick = { vm.aprobarSolicitud(it.usuarioId) }) { Text("Aprobar") }
+                            TextButton(onClick = { vm.rechazarSolicitud(it.usuarioId) }) { Text("Rechazar") }
                         }
                     }
                 }

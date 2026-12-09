@@ -53,7 +53,7 @@ fun NavGraphBuilder.moderacionGraph(
                 is DetalleUiState.Contenido -> {
                     titulo = actual.lobby.titulo
                     resumen = actual.lobby.resumen
-                    when (actual.lobbyPersistido?.estadoActual) {
+                    when (actual.lobbyPersistido?.resumen?.estado) {
                     is com.example.vamospues.model.estado.PendienteModeracion -> "PENDIENTE_REVISION"
                     is com.example.vamospues.model.estado.Bloqueado -> "RECHAZADO"
                     else -> "APROBADO"

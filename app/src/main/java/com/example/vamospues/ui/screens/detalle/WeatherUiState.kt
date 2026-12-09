@@ -2,6 +2,8 @@ package com.example.vamospues.ui.screens.detalle
 
 import com.example.vamospues.model.Lobby
 import com.example.vamospues.model.Pronostico
+import com.example.vamospues.model.ResumenLobby
+import com.example.vamospues.model.enums.Visibilidad
 import com.example.vamospues.model.ZONA_PRONOSTICO
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -25,6 +27,16 @@ data class ConsultaClima(
         get() = fechaHora.atZone(zona).withZoneSameInstant(ZONA_PRONOSTICO).toLocalDateTime()
 
     companion object {
+        fun desde(resumen: ResumenLobby): ConsultaClima? {
+            return ConsultaClima(
+                latitud = resumen.latitud ?: return null,
+                longitud = resumen.longitud ?: return null,
+                fechaHora = resumen.fechaHora,
+                esPublica = resumen.visibilidad == Visibilidad.PUBLICO,
+                zona = resumen.zona ?: return null,
+            )
+        }
+
         fun desde(lobby: Lobby, zona: ZoneId = lobby.zona): ConsultaClima = ConsultaClima(
             latitud = lobby.ubicacion.latitud,
             longitud = lobby.ubicacion.longitud,

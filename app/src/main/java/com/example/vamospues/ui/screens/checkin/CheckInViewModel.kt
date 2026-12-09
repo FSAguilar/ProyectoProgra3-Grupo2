@@ -12,6 +12,7 @@ import com.example.vamospues.data.VamosPuesDependencias
 import com.example.vamospues.data.lobbies.IdentidadLocal
 import com.example.vamospues.data.lobbies.LobbiesRepository
 import com.example.vamospues.data.mappers.CodigosEstado
+import com.example.vamospues.data.mappers.aDetalleLocal
 import com.example.vamospues.model.enums.EstadoParticipacion
 import com.example.vamospues.util.Resultado
 import java.time.Clock
@@ -77,12 +78,12 @@ class CheckInViewModel(
                     ),
                 )
                 else -> combine(
-                    if (esModoDemo) flowOf(Resultado.Exito(FakeData.lobbies.firstOrNull { it.id == lobbyId }))
+                    if (esModoDemo) flowOf(Resultado.Exito(FakeData.lobbies.firstOrNull { it.id == lobbyId }?.aDetalleLocal(FakeData.usuarioActual.id)))
                     else lobbyRepository.observarLobby(lobbyId),
                     if (esModoDemo) flowOf(FakeData.usuarioActual) else identidadLocal.observarUsuarioActual(),
                     estadoInterno,
                 ) { resultadoLobby, usuario, interno ->
-                    val zonaEvento = (resultadoLobby as? Resultado.Exito)?.datos?.zona
+                    val zonaEvento = (resultadoLobby as? Resultado.Exito)?.datos?.resumen?.zona
                     val hoy = LocalDate.now(if (zonaEvento == null) clock else clock.withZone(zonaEvento))
                     when (resultadoLobby) {
                         is Resultado.Error -> CheckInPantallaState(
@@ -93,22 +94,23 @@ class CheckInViewModel(
                         )
                         is Resultado.Exito -> {
                             val lobby = resultadoLobby.datos
-                            if (lobby == null) {
+                            if (lobby == null || usuario == null) {
                                 CheckInPantallaState(
                                     cargandoLobby = false,
                                     errorLobby = "No se encontró el lobby.",
                                     esModoDemo = esModoDemo,
                                     fechaReferencia = hoy,
                                 )
+                            } else if (lobby.resumen.usuarioIdConsulta != usuario.id) {
+                                CheckInPantallaState(cargandoLobby = true, esModoDemo = esModoDemo, fechaReferencia = hoy)
                             } else {
-                                val esOrganizador = usuario != null && lobby.organizador.id == usuario.id
-                                val participacion = usuario?.let { actual ->
-                                    lobby.participaciones.firstOrNull { it.participante.id == actual.id }
-                                }
-                                val esDiaEvento = lobby.fechaHora.toLocalDate() == hoy
+                                val resumen = lobby.resumen
+                                val esOrganizador = resumen.organizadorId == usuario.id
+                                val participacion = lobby.participantesVisibles?.firstOrNull { it.usuarioId == usuario.id }
+                                val esDiaEvento = resumen.fechaHora.toLocalDate() == hoy
                                 val estaConfirmado = esOrganizador ||
                                     participacion?.estado == EstadoParticipacion.CONFIRMADA
-                                val accesoPermitido = esModoDemo || (esDiaEvento && estaConfirmado && usuario?.estado == EstadoCuenta.ACTIVA)
+                                val accesoPermitido = esModoDemo || (esDiaEvento && estaConfirmado && usuario.estado == EstadoCuenta.ACTIVA)
 
                                 val estadoBase = when {
                                     participacion?.checkInRealizado == true ->
@@ -125,10 +127,10 @@ class CheckInViewModel(
                                 CheckInPantallaState(
                                     cargandoLobby = false,
                                     lobby = CheckInLobbyInfo(
-                                        id = lobby.id,
-                                        titulo = lobby.titulo,
-                                        fechaHora = lobby.fechaHora,
-                                        nombreLugar = lobby.ubicacion.nombreLugar,
+                                        id = resumen.id,
+                                        titulo = resumen.titulo,
+                                        fechaHora = resumen.fechaHora,
+                                        nombreLugar = resumen.nombreLugar ?: "Ubicación no disponible",
                                     ),
                                     state = estadoVisual,
                                     accesoPermitido = accesoPermitido,
@@ -149,7 +151,7 @@ class CheckInViewModel(
         }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
+            started = SharingStarted.WhileSubscribed(replayExpirationMillis = 0),
             initialValue = CheckInPantallaState(
                 cargandoLobby = true,
                 esModoDemo = esModoDemo,

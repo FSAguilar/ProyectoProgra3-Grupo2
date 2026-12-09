@@ -318,7 +318,7 @@ private fun DetalleContenido(
 }
 
 @Composable
-private fun OrganizadorFila(nombre: String, karma: Int) {
+private fun OrganizadorFila(nombre: String, karma: Int?) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -340,7 +340,7 @@ private fun OrganizadorFila(nombre: String, karma: Int) {
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = "Organizador/a · Karma $karma",
+                text = if (karma == null) "Organizador/a" else "Organizador/a · Karma $karma",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )

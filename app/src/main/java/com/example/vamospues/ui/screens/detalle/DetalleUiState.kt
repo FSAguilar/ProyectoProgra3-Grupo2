@@ -1,5 +1,6 @@
 package com.example.vamospues.ui.screens.detalle
 
+import com.example.vamospues.model.DetalleLobbyRemoto
 import com.example.vamospues.model.Lobby
 import com.example.vamospues.model.Usuario
 import com.example.vamospues.model.enums.EstadoCuenta
@@ -39,7 +40,7 @@ data class DetalleLobbyUi(
     val esPrivado: Boolean,
     val requiereAprobacion: Boolean,
     val organizador: String,
-    val karmaOrganizador: Int,
+    val karmaOrganizador: Int?,
     val nombreLugar: String,
     val direccion: String,
     val referencia: String,
@@ -60,7 +61,7 @@ sealed interface DetalleUiState {
         val checkInDisponibleHoy: Boolean = true,
         val accionPermitida: Boolean = true,
         val motivoRestriccion: String? = null,
-        val lobbyPersistido: Lobby? = null,
+        val lobbyPersistido: DetalleLobbyRemoto? = null,
         val usuarioActualId: String? = null,
     ) : DetalleUiState
 }

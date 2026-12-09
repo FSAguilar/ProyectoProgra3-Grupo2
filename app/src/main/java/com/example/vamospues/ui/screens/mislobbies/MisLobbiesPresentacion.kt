@@ -145,5 +145,5 @@ private fun ResumenLobby.aMisLobbyItem(estadoParticipacion: EstadoParticipacion?
     nivel = nivel,
     estado = estado,
     estadoParticipacion = estadoParticipacion,
-    asistio = false,
+    asistio = checkInPropio == true,
 )

@@ -44,7 +44,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.vamospues.data.FakeData
-import com.example.vamospues.model.Lobby
+import com.example.vamospues.data.mappers.aResumenLocal
+import com.example.vamospues.model.ResumenLobby
 import com.example.vamospues.model.Usuario
 import com.example.vamospues.model.enums.EstadoCuenta
 import com.example.vamospues.model.enums.EstadoParticipacion
@@ -165,7 +166,7 @@ private fun ContenidoPerfil(
             }
         } else {
             items(state.historial, key = { it.id }) { lobby ->
-                LobbyHistorial(lobby, state.usuario.id)
+                LobbyHistorial(lobby)
                 Spacer(Modifier.height(8.dp))
             }
         }
@@ -369,10 +370,9 @@ private fun Medalla(
 }
 
 @Composable
-private fun LobbyHistorial(lobby: Lobby, usuarioId: String) {
+private fun LobbyHistorial(lobby: ResumenLobby) {
     val colores = MaterialTheme.colorScheme
-    val participacion = lobby.participaciones.firstOrNull { it.participante.id == usuarioId }
-    val estado = when (lobby.estadoActual) {
+    val estado = when (lobby.estado) {
         is PendienteModeracion -> "Pendiente de moderación"
         is Activo -> "Activo"
         is Lleno -> "Lleno"
@@ -381,9 +381,9 @@ private fun LobbyHistorial(lobby: Lobby, usuarioId: String) {
         is Bloqueado -> "Bloqueado"
     }
     val rol = when {
-        participacion?.checkInRealizado == true -> "Asististe"
-        lobby.organizador.id == usuarioId -> "Organizaste"
-        else -> when (participacion?.estado) {
+        lobby.checkInPropio == true -> "Asististe"
+        lobby.esOrganizador == true -> "Organizaste"
+        else -> when (lobby.estadoParticipacion) {
             EstadoParticipacion.CONFIRMADA -> "Participación confirmada"
             EstadoParticipacion.PENDIENTE -> "Participación pendiente"
             EstadoParticipacion.RECHAZADA -> "Participación rechazada"
@@ -506,7 +506,7 @@ internal fun perfilDe(usuario: Usuario): PerfilUiState.Contenido {
     val historial = FakeData.lobbies.filter { lobby ->
         lobby.organizador.id == usuario.id || lobby.participaciones.any { it.participante.id == usuario.id }
     }.sortedByDescending { it.fechaHora }
-    return PerfilUiState.Contenido(usuario, historial)
+    return PerfilUiState.Contenido(usuario, historial.map { it.aResumenLocal(usuario.id) })
 }
 
 @Composable
