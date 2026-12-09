@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.vamospues.data.VamosPuesDependencias
 import com.example.vamospues.data.lobbies.LobbiesRepository
 import com.example.vamospues.data.mappers.CodigosEstado
+import com.example.vamospues.model.Categoria
 import com.example.vamospues.model.Lobby
 import com.example.vamospues.model.Ubicacion
 import com.example.vamospues.model.estado.Activo
@@ -94,6 +95,22 @@ internal fun formatearFechaLobby(fechaHora: LocalDateTime, hoy: LocalDate): Stri
         else -> fechaHora.format(formatoFechaCorta).replace(".", "")
     }
 
+/** Etiquetas de chips de categoría; compartido por la ruta local y la remota. */
+internal fun categoriasExplorar(resultadoCategorias: Resultado<List<Categoria>>): List<String> =
+    when (resultadoCategorias) {
+        is Resultado.Exito -> resultadoCategorias.datos
+            .map { if (it.nombre.equals("Juegos de mesa", ignoreCase = true)) "Juegos" else it.nombre }
+            .ifEmpty { CATEGORIAS_EXPLORAR_DEFECTO }
+        is Resultado.Error -> CATEGORIAS_EXPLORAR_DEFECTO
+    }
+
+internal fun coincideCategoriaExplorar(nombreCategoria: String?, filtro: String?): Boolean {
+    if (filtro == null) return true
+    if (nombreCategoria == null) return false
+    return nombreCategoria.equals(filtro, ignoreCase = true) ||
+        (filtro == "Juegos" && nombreCategoria.equals("Juegos de mesa", ignoreCase = true))
+}
+
 internal fun formatearDistancia(metros: Double): String {
     if (metros < 1000.0) {
         return "${metros.roundToInt()} m"
@@ -157,20 +174,12 @@ class ExplorarViewModel(
 
     private fun construirEstado(
         resultadoLobbies: Resultado<List<Lobby>>,
-        resultadoCategorias: Resultado<List<com.example.vamospues.model.Categoria>>,
+        resultadoCategorias: Resultado<List<Categoria>>,
         categoria: String?,
         radioKm: Int,
         origen: Ubicacion?,
     ): ExplorarUiState {
-        val categoriasDisponibles = when (resultadoCategorias) {
-            is Resultado.Exito -> {
-                val nombres = resultadoCategorias.datos.map {
-                    if (it.nombre.equals("Juegos de mesa", ignoreCase = true)) "Juegos" else it.nombre
-                }
-                nombres.ifEmpty { CATEGORIAS_EXPLORAR_DEFECTO }
-            }
-            is Resultado.Error -> CATEGORIAS_EXPLORAR_DEFECTO
-        }
+        val categoriasDisponibles = categoriasExplorar(resultadoCategorias)
 
         return when (resultadoLobbies) {
             is Resultado.Error -> ExplorarUiState.Error(
@@ -183,7 +192,7 @@ class ExplorarViewModel(
                 val filtrados = resultadoLobbies.datos
                     .asSequence()
                     .filter { it.esPublico() && it.estadoActual is Activo }
-                    .filter { lobby -> coincideCategoria(lobby.categoria.nombre, categoria) }
+                    .filter { lobby -> coincideCategoriaExplorar(lobby.categoria.nombre, categoria) }
                     .map { lobby ->
                         val distanciaMetros = origen?.calcularDistanciaA(lobby.ubicacion)
                         val distanciaTexto = if (distanciaMetros != null) {
@@ -229,12 +238,6 @@ class ExplorarViewModel(
                 }
             }
         }
-    }
-
-    private fun coincideCategoria(nombreCategoria: String, filtro: String?): Boolean {
-        if (filtro == null) return true
-        return nombreCategoria.equals(filtro, ignoreCase = true) ||
-            (filtro == "Juegos" && nombreCategoria.equals("Juegos de mesa", ignoreCase = true))
     }
 
     companion object {

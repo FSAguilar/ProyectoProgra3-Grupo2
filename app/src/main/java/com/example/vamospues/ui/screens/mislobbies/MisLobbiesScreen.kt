@@ -43,14 +43,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.vamospues.model.Categoria
-import com.example.vamospues.model.Lobby
 import com.example.vamospues.model.Usuario
 import com.example.vamospues.model.enums.NivelHabilidad
 import com.example.vamospues.model.enums.TipoAcceso
 import com.example.vamospues.model.enums.Visibilidad
 import com.example.vamospues.model.estado.Activo
-import com.example.vamospues.model.estado.Bloqueado
-import com.example.vamospues.model.estado.Finalizado
 import com.example.vamospues.ui.components.AuroraBackground
 import com.example.vamospues.ui.components.EstadoVacioCard
 import com.example.vamospues.ui.components.ExpressiveHeader
@@ -67,26 +64,17 @@ enum class MisLobbiesTab(val etiqueta: String) {
 }
 
 sealed interface MisLobbiesUiState {
+    /** Ver MisLobbiesPresentacion.kt: se construye con misLobbiesDe (local) o misLobbiesDesdeResumenes (remoto). */
     data class Contenido(
-        val creados: List<Lobby>,
-        val participaciones: List<Lobby>,
+        val creados: List<MisLobbyItem>,
+        val participaciones: List<MisLobbyItem>,
     ) : MisLobbiesUiState
 
     data object Cargando : MisLobbiesUiState
     data object Error : MisLobbiesUiState
 }
 
-internal fun misLobbiesDe(usuario: Usuario, lobbies: List<Lobby>): MisLobbiesUiState.Contenido {
-    val creados = lobbies.filter { it.organizador.id == usuario.id }.distinctBy { it.id }
-    val idsCreados = creados.mapTo(mutableSetOf()) { it.id }
-    val participaciones = lobbies.filter { lobby ->
-        lobby.id !in idsCreados && lobby.participaciones.any { it.participante.id == usuario.id }
-    }.distinctBy { it.id }
-    return MisLobbiesUiState.Contenido(creados, participaciones)
-}
-
 private val formatoFechaLobby = DateTimeFormatter.ofPattern("d MMM · HH:mm", Locale.forLanguageTag("es"))
-private val formatoFechaHistorial = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("es"))
 
 @Composable
 fun MisLobbiesScreen(
@@ -191,7 +179,6 @@ fun MisLobbiesScreen(
                                 } else {
                                     ListaParticipaciones(
                                         lobbies = state.participaciones,
-                                        usuarioActualId = usuarioActualId,
                                         onLobbyClick = onLobbyClick,
                                     )
                                 }
@@ -261,7 +248,7 @@ private fun EncabezadoMisLobbies(
 }
 
 @Composable
-private fun ListaCreados(lobbies: List<Lobby>, onLobbyClick: (String) -> Unit) {
+private fun ListaCreados(lobbies: List<MisLobbyItem>, onLobbyClick: (String) -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -282,13 +269,11 @@ private fun ListaCreados(lobbies: List<Lobby>, onLobbyClick: (String) -> Unit) {
 
 @Composable
 private fun ListaParticipaciones(
-    lobbies: List<Lobby>,
-    usuarioActualId: String?,
+    lobbies: List<MisLobbyItem>,
     onLobbyClick: (String) -> Unit,
 ) {
     val colores = MaterialTheme.colorScheme
-    val activos = lobbies.filterNot { it.estadoActual is Finalizado || it.estadoActual is Bloqueado }
-    val historial = lobbies.filter { it.estadoActual is Finalizado || it.estadoActual is Bloqueado }
+    val (historial, activos) = lobbies.partition { it.esHistorial() }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -317,12 +302,7 @@ private fun ListaParticipaciones(
                 )
             }
             items(historial, key = { "hist-${it.id}" }) { lobby ->
-                val fecha = lobby.fechaHora.format(formatoFechaHistorial).trimEnd('.')
-                val estado = if (lobby.estadoActual is Bloqueado) "Bloqueado" else "Finalizado"
-                val asistio = lobby.participaciones.any {
-                    (usuarioActualId == null || it.participante.id == usuarioActualId) && it.checkInRealizado
-                }
-                val subtitulo = if (asistio) "$fecha · $estado · Asististe" else "$fecha · $estado"
+                val subtitulo = lobby.subtituloHistorial()
                 Surface(
                     onClick = { onLobbyClick(lobby.id) },
                     modifier = Modifier.fillMaxWidth(),
@@ -355,21 +335,15 @@ private fun ListaParticipaciones(
 }
 
 @Composable
-private fun TarjetaLobbyMisLobbies(lobby: Lobby, onLobbyClick: (String) -> Unit) {
-    val disponibles = lobby.cuposDisponibles()
-    val ocupados = lobby.cupoMaximo - disponibles
-    val cupoLabel = when (disponibles) {
-        0 -> "Completo"
-        1 -> "Queda 1 lugar"
-        else -> "Quedan $disponibles lugares"
-    }
+private fun TarjetaLobbyMisLobbies(lobby: MisLobbyItem, onLobbyClick: (String) -> Unit) {
+    val categoria = lobby.categoriaNombre ?: TEXTO_CATEGORIA_NO_DISPONIBLE_MIS
     LobbyCard(
         titulo = lobby.titulo,
-        subtitulo = "${lobby.categoria.nombre} · ${lobby.fechaHora.format(formatoFechaLobby)}",
-        ubicacionTexto = lobby.ubicacion.nombreLugar,
-        cuposTexto = "$cupoLabel · $ocupados/${lobby.cupoMaximo}",
-        cuposProgress = ocupados.toFloat() / lobby.cupoMaximo.coerceAtLeast(1),
-        nivelTexto = lobby.nivel.name.lowercase().replaceFirstChar { it.uppercase() },
+        subtitulo = "$categoria · ${lobby.fechaHora.format(formatoFechaLobby)}",
+        ubicacionTexto = lobby.nombreLugar ?: TEXTO_UBICACION_NO_DISPONIBLE_MIS,
+        cuposTexto = lobby.cuposTexto(),
+        cuposProgress = lobby.cuposProgreso(),
+        nivelTexto = lobby.nivel?.name?.lowercase()?.replaceFirstChar { it.uppercase() }.orEmpty(),
         onClick = { onLobbyClick(lobby.id) },
     )
 }
@@ -546,10 +520,7 @@ private fun participacionesPreview(): MisLobbiesUiState.Contenido {
         estadoActual.iniciar(this)
         estadoActual.finalizar(this)
     }
-    return MisLobbiesUiState.Contenido(
-        creados = emptyList(),
-        participaciones = listOf(activo, finalizado),
-    )
+    return misLobbiesDe(asistente, listOf(activo, finalizado))
 }
 
 @Preview(name = "Creados Vacío Claro", widthDp = 360, heightDp = 696, showBackground = true)
