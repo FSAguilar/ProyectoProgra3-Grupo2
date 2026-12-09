@@ -1,0 +1,5960 @@
+openapi: 3.0.3
+info:
+  title: VamosPues API
+  version: 0.3.0
+  description: API de VamosPues
+servers:
+- url: https://cwey99ozok.g1.gateway.sqlite.cloud/v2
+  description: SQLite Cloud (gateway del proyecto)
+security:
+- BearerAuth: []
+paths:
+  /functions/get-lobbies:
+    get:
+      tags:
+      - Lobbies
+      summary: Consultar lobbies (administración)
+      operationId: get_lobbies
+      description: La lista incluye pendientes; es un listado administrativo. Si no existen registros, OK con [].
+        Identidades simuladas en API privada; no autentican individualmente al usuario.
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: OK.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - OK
+                      message:
+                        type: string
+                      payload:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Lobby'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                OK:
+                  summary: OK
+                  value:
+                    data:
+                      success: true
+                      code: OK
+                      message: Lobbies consultados
+                      payload:
+                      - id: id-ejemplo
+                        organizadorId: usuario-crud
+                        categoriaId: categoria-crud
+                        titulo: Encuentro de prueba
+                        descripcion: Encuentro ficticio
+                        fechaHora: '2027-01-30T15:00:00'
+                        zonaId: America/La_Paz
+                        cupoMaximo: 1
+                        tipoAcceso: AUTOMATICO
+                        visibilidad: PUBLICO
+                        nivel: PRINCIPIANTE
+                        estado: PENDIENTE_MODERACION
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+  /functions/get-lobby:
+    get:
+      tags:
+      - Lobbies
+      summary: Consultar detalle de lobby
+      operationId: get_lobby
+      description: 'Organizador ve su pendiente; otro usuario no. Público activo visible. Privado sin relación:
+        LOBBY_NOT_FOUND. No devolver código de invitación a terceros. Identidades simuladas en API privada; no autentican
+        individualmente al usuario.'
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: OK.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - OK
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/LobbyDetalle'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                OK:
+                  summary: OK
+                  value:
+                    data:
+                      success: true
+                      code: OK
+                      message: Lobby encontrado
+                      payload:
+                        id: id-ejemplo
+                        organizadorId: usuario-crud
+                        categoriaId: categoria-crud
+                        titulo: Encuentro de prueba
+                        descripcion: Encuentro ficticio
+                        fechaHora: '2027-01-30T15:00:00'
+                        zonaId: America/La_Paz
+                        cupoMaximo: 1
+                        tipoAcceso: AUTOMATICO
+                        visibilidad: PUBLICO
+                        nivel: PRINCIPIANTE
+                        estado: PENDIENTE_MODERACION
+                        latitud: 0
+                        longitud: 0
+                        nombreLugar: Lugar ficticio
+                        direccion: ''
+                        referencia: ''
+                        categoria: Ajedrez
+                        organizador: Organizador de prueba
+                        participantesConfirmados: 0
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Faltan identificadores
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: USER_NOT_FOUND, LOBBY_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_NOT_FOUND
+                        - LOBBY_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_NOT_FOUND:
+                  summary: USER_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: USER_NOT_FOUND
+                      message: Usuario inexistente
+                      payload: null
+                LOBBY_NOT_FOUND:
+                  summary: LOBBY_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: LOBBY_NOT_FOUND
+                      message: Lobby no disponible
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: lobby-crud
+      - name: usuarioId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: usuario-crud
+  /functions/get-lobbies-categoria:
+    get:
+      tags:
+      - Lobbies
+      summary: Get lobbies categoria
+      operationId: get_lobbies_categoria
+      description: 'Excluir privados, pendientes y llenos; categoría existente sin resultados: OK []. Identidades
+        simuladas en API privada; no autentican individualmente al usuario.'
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: OK.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - OK
+                      message:
+                        type: string
+                      payload:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/LobbyCategoria'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                OK:
+                  summary: OK
+                  value:
+                    data:
+                      success: true
+                      code: OK
+                      message: Lobbies de categoria
+                      payload:
+                      - id: id-ejemplo
+                        titulo: Encuentro de prueba
+                        descripcion: Encuentro ficticio
+                        categoriaId: categoria-crud
+                        fechaHora: '2027-01-30T15:00:00'
+                        cupoMaximo: 1
+                        estado: PENDIENTE_MODERACION
+                        participantesConfirmados: 0
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Falta categoriaId
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: CATEGORY_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - CATEGORY_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                CATEGORY_NOT_FOUND:
+                  summary: CATEGORY_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: CATEGORY_NOT_FOUND
+                      message: Categoria inexistente
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: categoriaId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: categoria-crud
+  /functions/get-lobbies-detalle:
+    get:
+      tags:
+      - Lobbies
+      summary: Get lobbies detalle
+      operationId: get_lobbies_detalle
+      description: Verificar JOIN con categoría y organizador. No usar como exploración pública. Identidades simuladas
+        en API privada; no autentican individualmente al usuario.
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: OK.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - OK
+                      message:
+                        type: string
+                      payload:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/LobbyAdministrativo'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                OK:
+                  summary: OK
+                  value:
+                    data:
+                      success: true
+                      code: OK
+                      message: Detalle administrativo consultado
+                      payload:
+                      - id: id-ejemplo
+                        titulo: Encuentro de prueba
+                        descripcion: Encuentro ficticio
+                        fechaHora: '2027-01-30T15:00:00'
+                        cupoMaximo: 1
+                        estado: PENDIENTE_MODERACION
+                        categoria: Ajedrez
+                        organizador: Organizador de prueba
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+  /functions/crear-lobby:
+    post:
+      tags:
+      - Lobbies
+      summary: Crear lobby
+      operationId: crear_lobby
+      description: 'CREATED; guardar ID. Repetir con CON_APROBACION y otro título. Fecha pasada: INVALID_DATE; cupo
+        0: INVALID_DATA; categoría inexistente: CATEGORY_NOT_FOUND. Identidades simuladas en API privada; no autentican
+        individualmente al usuario.'
+      responses:
+        '201':
+          description: 'Registro creado. Códigos: CREATED.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - CREATED
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/LobbyCreado'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                CREATED:
+                  summary: CREATED
+                  value:
+                    data:
+                      success: true
+                      code: CREATED
+                      message: Lobby creado
+                      payload:
+                        id: id-ejemplo
+                        titulo: Encuentro de prueba
+                        tipoAcceso: AUTOMATICO
+                        visibilidad: PUBLICO
+                        nivel: PRINCIPIANTE
+                        estado: PENDIENTE_MODERACION
+        '400':
+          description: 'Solicitud inválida. Códigos: INVALID_DATA, MISSING_PARAMS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - INVALID_DATA
+                        - MISSING_PARAMS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                INVALID_DATA:
+                  summary: INVALID_DATA
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_DATA
+                      message: Datos del lobby invalidos
+                      payload: null
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Falta organizadorId
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: 'Operación no permitida. Códigos: USER_INACTIVE. El gateway también puede denegar acceso
+            con un cuerpo diferente (no verificado).'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_INACTIVE
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_INACTIVE:
+                  summary: USER_INACTIVE
+                  value:
+                    data:
+                      success: false
+                      code: USER_INACTIVE
+                      message: Cuenta inactiva
+                      payload: null
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: USER_NOT_FOUND, CATEGORY_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_NOT_FOUND
+                        - CATEGORY_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_NOT_FOUND:
+                  summary: USER_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: USER_NOT_FOUND
+                      message: Organizador inexistente
+                      payload: null
+                CATEGORY_NOT_FOUND:
+                  summary: CATEGORY_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: CATEGORY_NOT_FOUND
+                      message: Categoria inexistente
+                      payload: null
+        '422':
+          description: 'Fecha inválida o vencida. Códigos: INVALID_DATE.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - INVALID_DATE
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                INVALID_DATE:
+                  summary: INVALID_DATE
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_DATE
+                      message: La fecha debe ser futura y valida
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrearLobby'
+            example:
+              organizadorId: usuario-crud
+              categoriaId: categoria-crud
+              titulo: Ajedrez de prueba
+              descripcion: Encuentro ficticio
+              fechaHora: '2027-01-30T15:00:00'
+              zonaId: America/La_Paz
+              cupoMaximo: 1
+              tipoAcceso: AUTOMATICO
+              visibilidad: PUBLICO
+              nivel: PRINCIPIANTE
+              latitud: 0
+              longitud: 0
+              nombreLugar: Lugar ficticio
+              direccion: ''
+              referencia: ''
+  /functions/actualizar-lobby:
+    post:
+      tags:
+      - Lobbies
+      summary: Actualizar lobby
+      operationId: actualizar_lobby
+      description: 'Actualizar como organizador: UPDATED. Como participante: FORBIDDEN. Cupo inferior a confirmados:
+        INVALID_DATA. Restaurar cupo 1 para prueba concurrente. Identidades simuladas en API privada; no autentican
+        individualmente al usuario.'
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: UPDATED.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - UPDATED
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/LobbyActualizado'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                UPDATED:
+                  summary: UPDATED
+                  value:
+                    data:
+                      success: true
+                      code: UPDATED
+                      message: Lobby actualizado
+                      payload:
+                        id: id-ejemplo
+                        titulo: Encuentro de prueba
+                        descripcion: Encuentro ficticio
+                        cupoMaximo: 1
+                        tipoAcceso: AUTOMATICO
+                        visibilidad: PUBLICO
+                        nivel: PRINCIPIANTE
+                        estado: PENDIENTE_MODERACION
+        '400':
+          description: 'Solicitud inválida. Códigos: INVALID_DATA, MISSING_PARAMS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - INVALID_DATA
+                        - MISSING_PARAMS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                INVALID_DATA:
+                  summary: INVALID_DATA
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_DATA
+                      message: Cupo inferior a confirmados
+                      payload: null
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Faltan identificadores
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: 'Operación no permitida. Códigos: USER_INACTIVE, FORBIDDEN. El gateway también puede denegar
+            acceso con un cuerpo diferente (no verificado).'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_INACTIVE
+                        - FORBIDDEN
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_INACTIVE:
+                  summary: USER_INACTIVE
+                  value:
+                    data:
+                      success: false
+                      code: USER_INACTIVE
+                      message: Cuenta inactiva
+                      payload: null
+                FORBIDDEN:
+                  summary: FORBIDDEN
+                  value:
+                    data:
+                      success: false
+                      code: FORBIDDEN
+                      message: Solo el organizador puede editar
+                      payload: null
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: USER_NOT_FOUND, LOBBY_NOT_FOUND, CATEGORY_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_NOT_FOUND
+                        - LOBBY_NOT_FOUND
+                        - CATEGORY_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_NOT_FOUND:
+                  summary: USER_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: USER_NOT_FOUND
+                      message: Usuario inexistente
+                      payload: null
+                LOBBY_NOT_FOUND:
+                  summary: LOBBY_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: LOBBY_NOT_FOUND
+                      message: Lobby inexistente
+                      payload: null
+                CATEGORY_NOT_FOUND:
+                  summary: CATEGORY_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: CATEGORY_NOT_FOUND
+                      message: Categoria inexistente
+                      payload: null
+        '409':
+          description: 'Conflicto con el estado actual. Códigos: INVALID_STATE.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - INVALID_STATE
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                INVALID_STATE:
+                  summary: INVALID_STATE
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_STATE
+                      message: Estado no editable
+                      payload: null
+        '422':
+          description: 'Fecha inválida o vencida. Códigos: INVALID_DATE.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - INVALID_DATE
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                INVALID_DATE:
+                  summary: INVALID_DATE
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_DATE
+                      message: La fecha debe ser futura y valida
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: lobby-crud
+      - name: usuarioId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: usuario-crud
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActualizarLobby'
+            example:
+              categoriaId: categoria-crud
+              titulo: Ajedrez actualizado
+              descripcion: Encuentro ficticio
+              fechaHora: '2027-01-30T15:00:00'
+              zonaId: America/La_Paz
+              cupoMaximo: 2
+              tipoAcceso: AUTOMATICO
+              visibilidad: PUBLICO
+              nivel: PRINCIPIANTE
+              latitud: 0
+              longitud: 0
+              nombreLugar: Lugar ficticio
+              direccion: ''
+              referencia: ''
+  /functions/eliminar-lobby:
+    post:
+      tags:
+      - Lobbies
+      summary: Eliminar lobby
+      operationId: eliminar_lobby
+      description: 'Crear un tercer lobby prescindible, eliminarlo; repetir: LOBBY_NOT_FOUND. No borrar ID_AUTO
+        ni ID_APROBACION. Identidades simuladas en API privada; no autentican individualmente al usuario. Requiere
+        HAS_DEPENDENCIES: 409 en fail().'
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: DELETED.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - DELETED
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/LobbyEliminado'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                DELETED:
+                  summary: DELETED
+                  value:
+                    data:
+                      success: true
+                      code: DELETED
+                      message: Lobby eliminado
+                      payload:
+                        id: id-ejemplo
+                        titulo: Encuentro de prueba
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Faltan identificadores
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: 'Operación no permitida. Códigos: FORBIDDEN. El gateway también puede denegar acceso con
+            un cuerpo diferente (no verificado).'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - FORBIDDEN
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                FORBIDDEN:
+                  summary: FORBIDDEN
+                  value:
+                    data:
+                      success: false
+                      code: FORBIDDEN
+                      message: Solo el organizador puede eliminar en esta demo
+                      payload: null
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: LOBBY_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - LOBBY_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                LOBBY_NOT_FOUND:
+                  summary: LOBBY_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: LOBBY_NOT_FOUND
+                      message: Lobby inexistente
+                      payload: null
+        '409':
+          description: 'Conflicto con el estado actual. Códigos: INVALID_STATE, HAS_DEPENDENCIES.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - INVALID_STATE
+                        - HAS_DEPENDENCIES
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                INVALID_STATE:
+                  summary: INVALID_STATE
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_STATE
+                      message: Estado no eliminable en esta demo
+                      payload: null
+                HAS_DEPENDENCIES:
+                  summary: HAS_DEPENDENCIES
+                  value:
+                    data:
+                      success: false
+                      code: HAS_DEPENDENCIES
+                      message: El lobby tiene participaciones
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: ID_FICTICIO_PRESCINDIBLE
+      - name: usuarioId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: usuario-crud
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+            example: {}
+  /functions/get-categorias:
+    get:
+      tags:
+      - Categorías
+      summary: Get categorias
+      operationId: get_categorias
+      description: Lista con registros y lista vacía como éxito. Identidades simuladas en API privada; no autentican
+        individualmente al usuario.
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: OK.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - OK
+                      message:
+                        type: string
+                      payload:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Categoria'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                OK:
+                  summary: OK
+                  value:
+                    data:
+                      success: true
+                      code: OK
+                      message: Categorias consultados
+                      payload:
+                      - id: id-ejemplo
+                        nombre: Nombre de prueba
+                        requiereVerificacionEdad: 0
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+  /functions/get-categoria:
+    get:
+      tags:
+      - Categorías
+      summary: Get categoria
+      operationId: get_categoria
+      description: 'ID válido: OK y objeto; id inexistente: CATEGORY_NOT_FOUND; sin id: MISSING_PARAMS. Identidades
+        simuladas en API privada; no autentican individualmente al usuario.'
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: OK.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - OK
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/Categoria'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                OK:
+                  summary: OK
+                  value:
+                    data:
+                      success: true
+                      code: OK
+                      message: Categoria encontrado
+                      payload:
+                        id: id-ejemplo
+                        nombre: Nombre de prueba
+                        requiereVerificacionEdad: 0
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Falta id
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: CATEGORY_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - CATEGORY_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                CATEGORY_NOT_FOUND:
+                  summary: CATEGORY_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: CATEGORY_NOT_FOUND
+                      message: Categoria inexistente
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: categoria-crud
+  /functions/crear-categoria:
+    post:
+      tags:
+      - Categorías
+      summary: Crear categoria
+      operationId: crear_categoria
+      description: Crear registro ficticio; repetir devuelve ALREADY_EXISTS. No modificar categorías originales.
+        Identidades simuladas en API privada; no autentican individualmente al usuario.
+      responses:
+        '201':
+          description: 'Registro creado. Códigos: CREATED.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - CREATED
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/Categoria'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                CREATED:
+                  summary: CREATED
+                  value:
+                    data:
+                      success: true
+                      code: CREATED
+                      message: Categoria creado
+                      payload:
+                        id: id-ejemplo
+                        nombre: Nombre de prueba
+                        requiereVerificacionEdad: 0
+        '400':
+          description: 'Solicitud inválida. Códigos: INVALID_DATA.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - INVALID_DATA
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                INVALID_DATA:
+                  summary: INVALID_DATA
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_DATA
+                      message: Datos invalidos
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '409':
+          description: 'Conflicto con el estado actual. Códigos: ALREADY_EXISTS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - ALREADY_EXISTS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                ALREADY_EXISTS:
+                  summary: ALREADY_EXISTS
+                  value:
+                    data:
+                      success: false
+                      code: ALREADY_EXISTS
+                      message: Identificador duplicado
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrearCategoria'
+            example:
+              id: categoria-crud
+              nombre: Ajedrez
+              requiereVerificacionEdad: 0
+  /functions/actualizar-categoria:
+    post:
+      tags:
+      - Categorías
+      summary: Actualizar categoria
+      operationId: actualizar_categoria
+      description: 'Actualizar nombre; id inexistente: CATEGORY_NOT_FOUND. No cambiar ID, karma ni estado. No cambiar
+        requisitos de edad de categorías reales durante pruebas. Identidades simuladas en API privada; no autentican
+        individualmente al usuario.'
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: UPDATED.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - UPDATED
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/Categoria'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                UPDATED:
+                  summary: UPDATED
+                  value:
+                    data:
+                      success: true
+                      code: UPDATED
+                      message: Categoria actualizado
+                      payload:
+                        id: id-ejemplo
+                        nombre: Nombre de prueba
+                        requiereVerificacionEdad: 0
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS, INVALID_DATA.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                        - INVALID_DATA
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Falta id
+                      payload: null
+                INVALID_DATA:
+                  summary: INVALID_DATA
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_DATA
+                      message: Datos invalidos
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: CATEGORY_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - CATEGORY_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                CATEGORY_NOT_FOUND:
+                  summary: CATEGORY_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: CATEGORY_NOT_FOUND
+                      message: Categoria inexistente
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: categoria-crud
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActualizarCategoria'
+            example:
+              nombre: Ajedrez actualizado
+              requiereVerificacionEdad: 0
+  /functions/eliminar-categoria:
+    post:
+      tags:
+      - Categorías
+      summary: Eliminar categoria
+      operationId: eliminar_categoria
+      description: 'Eliminar registro prescindible; repetir: CATEGORY_NOT_FOUND. Con dependencias: HAS_DEPENDENCIES.
+        No borrar los registros coordinados. Identidades simuladas en API privada; no autentican individualmente
+        al usuario. Requiere HAS_DEPENDENCIES: 409 en fail().'
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: DELETED.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - DELETED
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/Categoria'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                DELETED:
+                  summary: DELETED
+                  value:
+                    data:
+                      success: true
+                      code: DELETED
+                      message: Categoria eliminado
+                      payload:
+                        id: id-ejemplo
+                        nombre: Nombre de prueba
+                        requiereVerificacionEdad: 0
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Falta id
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: CATEGORY_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - CATEGORY_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                CATEGORY_NOT_FOUND:
+                  summary: CATEGORY_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: CATEGORY_NOT_FOUND
+                      message: Categoria inexistente
+                      payload: null
+        '409':
+          description: 'Conflicto con el estado actual. Códigos: HAS_DEPENDENCIES.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - HAS_DEPENDENCIES
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                HAS_DEPENDENCIES:
+                  summary: HAS_DEPENDENCIES
+                  value:
+                    data:
+                      success: false
+                      code: HAS_DEPENDENCIES
+                      message: Existen registros asociados
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: ID_FICTICIO_PRESCINDIBLE
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+            example: {}
+  /functions/get-usuarios:
+    get:
+      tags:
+      - Usuarios
+      summary: Get usuarios
+      operationId: get_usuarios
+      description: Lista con registros y lista vacía como éxito. Identidades simuladas en API privada; no autentican
+        individualmente al usuario.
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: OK.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - OK
+                      message:
+                        type: string
+                      payload:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/Usuario'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                OK:
+                  summary: OK
+                  value:
+                    data:
+                      success: true
+                      code: OK
+                      message: Usuarios consultados
+                      payload:
+                      - id: id-ejemplo
+                        nombre: Nombre de prueba
+                        reputacionKarma: 0
+                        estado: ACTIVA
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+  /functions/get-usuario:
+    get:
+      tags:
+      - Usuarios
+      summary: Get usuario
+      operationId: get_usuario
+      description: 'ID válido: OK y objeto; id inexistente: USER_NOT_FOUND; sin id: MISSING_PARAMS. Identidades
+        simuladas en API privada; no autentican individualmente al usuario.'
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: OK.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - OK
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/Usuario'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                OK:
+                  summary: OK
+                  value:
+                    data:
+                      success: true
+                      code: OK
+                      message: Usuario encontrado
+                      payload:
+                        id: id-ejemplo
+                        nombre: Nombre de prueba
+                        reputacionKarma: 0
+                        estado: ACTIVA
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Falta id
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: USER_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_NOT_FOUND:
+                  summary: USER_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: USER_NOT_FOUND
+                      message: Usuario inexistente
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: usuario-crud
+  /functions/crear-usuario:
+    post:
+      tags:
+      - Usuarios
+      summary: Crear usuario
+      operationId: crear_usuario
+      description: Crear registro ficticio; repetir devuelve ALREADY_EXISTS. Crear también participante-crud y un
+        usuario prescindible para DELETE; email vacío permitido para perfiles locales. Identidades simuladas en
+        API privada; no autentican individualmente al usuario.
+      responses:
+        '201':
+          description: 'Registro creado. Códigos: CREATED.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - CREATED
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/Usuario'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                CREATED:
+                  summary: CREATED
+                  value:
+                    data:
+                      success: true
+                      code: CREATED
+                      message: Usuario creado
+                      payload:
+                        id: id-ejemplo
+                        nombre: Nombre de prueba
+                        reputacionKarma: 0
+                        estado: ACTIVA
+        '400':
+          description: 'Solicitud inválida. Códigos: INVALID_DATA.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - INVALID_DATA
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                INVALID_DATA:
+                  summary: INVALID_DATA
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_DATA
+                      message: Datos invalidos
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '409':
+          description: 'Conflicto con el estado actual. Códigos: ALREADY_EXISTS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - ALREADY_EXISTS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                ALREADY_EXISTS:
+                  summary: ALREADY_EXISTS
+                  value:
+                    data:
+                      success: false
+                      code: ALREADY_EXISTS
+                      message: Identificador duplicado
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrearUsuario'
+            example:
+              id: usuario-crud
+              nombre: Organizador de prueba
+              email: organizador@example.com
+  /functions/actualizar-usuario:
+    post:
+      tags:
+      - Usuarios
+      summary: Actualizar usuario
+      operationId: actualizar_usuario
+      description: 'Actualizar nombre; id inexistente: USER_NOT_FOUND. No cambiar ID, karma ni estado.  Identidades
+        simuladas en API privada; no autentican individualmente al usuario.'
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: UPDATED.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - UPDATED
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/Usuario'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                UPDATED:
+                  summary: UPDATED
+                  value:
+                    data:
+                      success: true
+                      code: UPDATED
+                      message: Usuario actualizado
+                      payload:
+                        id: id-ejemplo
+                        nombre: Nombre de prueba
+                        reputacionKarma: 0
+                        estado: ACTIVA
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS, INVALID_DATA.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                        - INVALID_DATA
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Falta id
+                      payload: null
+                INVALID_DATA:
+                  summary: INVALID_DATA
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_DATA
+                      message: Datos invalidos
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: USER_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_NOT_FOUND:
+                  summary: USER_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: USER_NOT_FOUND
+                      message: Usuario inexistente
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: usuario-crud
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ActualizarUsuario'
+            example:
+              nombre: Organizador de prueba actualizado
+              email: organizador@example.com
+  /functions/eliminar-usuario:
+    post:
+      tags:
+      - Usuarios
+      summary: Eliminar usuario
+      operationId: eliminar_usuario
+      description: 'Eliminar registro prescindible; repetir: USER_NOT_FOUND. Con dependencias: HAS_DEPENDENCIES.
+        No borrar los registros coordinados. Identidades simuladas en API privada; no autentican individualmente
+        al usuario. Requiere HAS_DEPENDENCIES: 409 en fail().'
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: DELETED.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - DELETED
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/Usuario'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                DELETED:
+                  summary: DELETED
+                  value:
+                    data:
+                      success: true
+                      code: DELETED
+                      message: Usuario eliminado
+                      payload:
+                        id: id-ejemplo
+                        nombre: Nombre de prueba
+                        reputacionKarma: 0
+                        estado: ACTIVA
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Falta id
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: USER_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_NOT_FOUND:
+                  summary: USER_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: USER_NOT_FOUND
+                      message: Usuario inexistente
+                      payload: null
+        '409':
+          description: 'Conflicto con el estado actual. Códigos: HAS_DEPENDENCIES.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - HAS_DEPENDENCIES
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                HAS_DEPENDENCIES:
+                  summary: HAS_DEPENDENCIES
+                  value:
+                    data:
+                      success: false
+                      code: HAS_DEPENDENCIES
+                      message: Existen registros asociados
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: ID_FICTICIO_PRESCINDIBLE
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+            example: {}
+  /functions/get-participaciones:
+    get:
+      tags:
+      - Participaciones
+      summary: Get participaciones
+      operationId: get_participaciones
+      description: Organizador ve todas; participante solo la propia; lista vacía OK. Identidades simuladas en API
+        privada; no autentican individualmente al usuario.
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: OK.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - OK
+                      message:
+                        type: string
+                      payload:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/ParticipacionDetalle'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                OK:
+                  summary: OK
+                  value:
+                    data:
+                      success: true
+                      code: OK
+                      message: Participaciones consultadas
+                      payload:
+                      - lobbyId: lobby-crud
+                        usuarioId: participante-crud
+                        fechaUnion: '2026-12-09T01:04:42.518Z'
+                        estado: PENDIENTE
+                        checkInRealizado: 0
+                        nombre: Nombre de prueba
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Faltan identificadores
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: LOBBY_NOT_FOUND, USER_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - LOBBY_NOT_FOUND
+                        - USER_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                LOBBY_NOT_FOUND:
+                  summary: LOBBY_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: LOBBY_NOT_FOUND
+                      message: Lobby inexistente
+                      payload: null
+                USER_NOT_FOUND:
+                  summary: USER_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: USER_NOT_FOUND
+                      message: Usuario inexistente
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: lobbyId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: lobby-crud
+      - name: usuarioId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: usuario-crud
+  /functions/crear-participacion:
+    post:
+      tags:
+      - Participaciones
+      summary: Crear participacion
+      operationId: crear_participacion
+      description: 'AUTOMATICO cupo 1: CONFIRMADA y lobby LLENO. CON_APROBACION: PENDIENTE. Duplicado: ALREADY_EXISTS
+        o LOBBY_FULL según orden de validación. Rechazada no puede reinscribirse. Cancelada puede volver. Verificación
+        de edad requerida: denegar. No probar invitaciones privadas reales. Identidades simuladas en API privada;
+        no autentican individualmente al usuario.'
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: UPDATED.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - UPDATED
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/Participacion'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                UPDATED:
+                  summary: UPDATED
+                  value:
+                    data:
+                      success: true
+                      code: UPDATED
+                      message: Registro actualizado
+                      payload:
+                        lobbyId: lobby-crud
+                        usuarioId: participante-crud
+                        fechaUnion: '2026-12-09T01:04:42.518Z'
+                        estado: PENDIENTE
+                        checkInRealizado: 0
+        '201':
+          description: 'Registro creado. Códigos: CREATED.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - CREATED
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/Participacion'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                CREATED:
+                  summary: CREATED
+                  value:
+                    data:
+                      success: true
+                      code: CREATED
+                      message: Registro creado
+                      payload:
+                        lobbyId: lobby-crud
+                        usuarioId: participante-crud
+                        fechaUnion: '2026-12-09T01:04:42.518Z'
+                        estado: PENDIENTE
+                        checkInRealizado: 0
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Faltan identificadores
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: 'Operación no permitida. Códigos: USER_INACTIVE, FORBIDDEN, INVALID_INVITATION, AGE_VERIFICATION_REQUIRED.
+            El gateway también puede denegar acceso con un cuerpo diferente (no verificado).'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_INACTIVE
+                        - FORBIDDEN
+                        - INVALID_INVITATION
+                        - AGE_VERIFICATION_REQUIRED
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_INACTIVE:
+                  summary: USER_INACTIVE
+                  value:
+                    data:
+                      success: false
+                      code: USER_INACTIVE
+                      message: Cuenta inactiva
+                      payload: null
+                FORBIDDEN:
+                  summary: FORBIDDEN
+                  value:
+                    data:
+                      success: false
+                      code: FORBIDDEN
+                      message: El organizador ya forma parte del lobby
+                      payload: null
+                INVALID_INVITATION:
+                  summary: INVALID_INVITATION
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_INVITATION
+                      message: Invitacion invalida
+                      payload: null
+                AGE_VERIFICATION_REQUIRED:
+                  summary: AGE_VERIFICATION_REQUIRED
+                  value:
+                    data:
+                      success: false
+                      code: AGE_VERIFICATION_REQUIRED
+                      message: Categoria requiere verificacion de edad
+                      payload: null
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: USER_NOT_FOUND, LOBBY_NOT_FOUND, CATEGORY_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_NOT_FOUND
+                        - LOBBY_NOT_FOUND
+                        - CATEGORY_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_NOT_FOUND:
+                  summary: USER_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: USER_NOT_FOUND
+                      message: Usuario inexistente
+                      payload: null
+                LOBBY_NOT_FOUND:
+                  summary: LOBBY_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: LOBBY_NOT_FOUND
+                      message: Lobby inexistente
+                      payload: null
+                CATEGORY_NOT_FOUND:
+                  summary: CATEGORY_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: CATEGORY_NOT_FOUND
+                      message: Categoria inexistente
+                      payload: null
+        '409':
+          description: 'Conflicto con el estado actual. Códigos: LOBBY_FULL, INVALID_STATE, ALREADY_EXISTS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - LOBBY_FULL
+                        - INVALID_STATE
+                        - ALREADY_EXISTS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                LOBBY_FULL:
+                  summary: LOBBY_FULL
+                  value:
+                    data:
+                      success: false
+                      code: LOBBY_FULL
+                      message: No quedan cupos
+                      payload: null
+                INVALID_STATE:
+                  summary: INVALID_STATE
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_STATE
+                      message: Lobby no admite inscripciones
+                      payload: null
+                ALREADY_EXISTS:
+                  summary: ALREADY_EXISTS
+                  value:
+                    data:
+                      success: false
+                      code: ALREADY_EXISTS
+                      message: Registro duplicado
+                      payload: null
+        '422':
+          description: 'Fecha inválida o vencida. Códigos: INVALID_DATE.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - INVALID_DATE
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                INVALID_DATE:
+                  summary: INVALID_DATE
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_DATE
+                      message: Evento vencido o fecha no admitida
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrearParticipacion'
+            example:
+              lobbyId: lobby-crud
+              usuarioId: participante-crud
+  /functions/actualizar-participacion:
+    post:
+      tags:
+      - Participaciones
+      summary: Actualizar participacion
+      operationId: actualizar_participacion
+      description: 'Cancelar confirmada: CANCELADA y lobby ACTIVO. Cancelar pendiente: CANCELADA sin consumir cupos.
+        Repetir: INVALID_STATE. Reinscribir antes de eliminar. Identidades simuladas en API privada; no autentican
+        individualmente al usuario.'
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: UPDATED.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - UPDATED
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/Participacion'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                UPDATED:
+                  summary: UPDATED
+                  value:
+                    data:
+                      success: true
+                      code: UPDATED
+                      message: Participacion cancelada
+                      payload:
+                        lobbyId: lobby-crud
+                        usuarioId: participante-crud
+                        fechaUnion: '2026-12-09T01:04:42.518Z'
+                        estado: CANCELADA
+                        checkInRealizado: 0
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Faltan identificadores
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: LOBBY_NOT_FOUND, PARTICIPATION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - LOBBY_NOT_FOUND
+                        - PARTICIPATION_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                LOBBY_NOT_FOUND:
+                  summary: LOBBY_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: LOBBY_NOT_FOUND
+                      message: Lobby inexistente
+                      payload: null
+                PARTICIPATION_NOT_FOUND:
+                  summary: PARTICIPATION_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: PARTICIPATION_NOT_FOUND
+                      message: Participacion inexistente
+                      payload: null
+        '409':
+          description: 'Conflicto con el estado actual. Códigos: INVALID_STATE.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - INVALID_STATE
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                INVALID_STATE:
+                  summary: INVALID_STATE
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_STATE
+                      message: Participacion no activa
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: lobbyId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: lobby-crud
+      - name: usuarioId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: participante-crud
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+            example: {}
+  /functions/eliminar-participacion:
+    post:
+      tags:
+      - Participaciones
+      summary: Eliminar participacion
+      operationId: eliminar_participacion
+      description: 'Después de cancelar y terminar prueba de reinscripción, eliminar. Repetir: PARTICIPATION_NOT_FOUND.
+        Si confirmada: INVALID_STATE. Identidades simuladas en API privada; no autentican individualmente al usuario.'
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: DELETED.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - DELETED
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/Participacion'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                DELETED:
+                  summary: DELETED
+                  value:
+                    data:
+                      success: true
+                      code: DELETED
+                      message: Participacion eliminada
+                      payload:
+                        lobbyId: lobby-crud
+                        usuarioId: participante-crud
+                        fechaUnion: '2026-12-09T01:04:42.518Z'
+                        estado: PENDIENTE
+                        checkInRealizado: 0
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Faltan identificadores
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: PARTICIPATION_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - PARTICIPATION_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                PARTICIPATION_NOT_FOUND:
+                  summary: PARTICIPATION_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: PARTICIPATION_NOT_FOUND
+                      message: Participacion inexistente
+                      payload: null
+        '409':
+          description: 'Conflicto con el estado actual. Códigos: INVALID_STATE.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - INVALID_STATE
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                INVALID_STATE:
+                  summary: INVALID_STATE
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_STATE
+                      message: Solo se eliminan participaciones canceladas en la demo
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: lobbyId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: lobby-crud
+      - name: usuarioId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: participante-crud
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+            example: {}
+  /functions/get-lobbies-publicos-activos:
+    get:
+      tags:
+      - Lobbies
+      summary: Get lobbies publicos activos
+      operationId: get_lobbies_publicos_activos
+      description: Operación del dominio P-05C. Identidades simuladas en API privada; no autentican individualmente
+        al usuario.
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: OK.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - OK
+                      message:
+                        type: string
+                      payload:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/LobbyPublico'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                OK:
+                  summary: OK
+                  value:
+                    data:
+                      success: true
+                      code: OK
+                      message: Consulta exitosa
+                      payload:
+                      - id: id-ejemplo
+                        organizadorId: usuario-crud
+                        categoriaId: categoria-crud
+                        titulo: Encuentro de prueba
+                        descripcion: Encuentro ficticio
+                        fechaHora: '2027-01-30T15:00:00'
+                        zonaId: America/La_Paz
+                        cupoMaximo: 1
+                        tipoAcceso: AUTOMATICO
+                        visibilidad: PUBLICO
+                        nivel: PRINCIPIANTE
+                        estado: ACTIVO
+                        latitud: 0
+                        longitud: 0
+                        nombreLugar: Lugar ficticio
+                        categoria: Ajedrez
+                        organizador: Organizador de prueba
+                        participantesConfirmados: 0
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+  /functions/get-mis-lobbies:
+    get:
+      tags:
+      - Lobbies
+      summary: Get mis lobbies
+      operationId: get_mis_lobbies
+      description: Operación del dominio P-05C. Identidades simuladas en API privada; no autentican individualmente
+        al usuario.
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: OK.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - OK
+                      message:
+                        type: string
+                      payload:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/MisLobby'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                OK:
+                  summary: OK
+                  value:
+                    data:
+                      success: true
+                      code: OK
+                      message: Consulta exitosa
+                      payload:
+                      - id: id-ejemplo
+                        organizadorId: usuario-crud
+                        categoriaId: categoria-crud
+                        titulo: Encuentro de prueba
+                        descripcion: Encuentro ficticio
+                        fechaHora: '2027-01-30T15:00:00'
+                        zonaId: America/La_Paz
+                        cupoMaximo: 1
+                        tipoAcceso: AUTOMATICO
+                        visibilidad: PUBLICO
+                        nivel: PRINCIPIANTE
+                        estado: PENDIENTE_MODERACION
+                        categoria: Ajedrez
+                        organizador: Organizador de prueba
+                        esOrganizador: 0
+                        estadoParticipacion: null
+                        participantesConfirmados: 0
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Faltan identificadores
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: Posible acceso denegado por el gateway; formato no verificado.
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: USER_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_NOT_FOUND:
+                  summary: USER_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: USER_NOT_FOUND
+                      message: Usuario inexistente
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: usuarioId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: usuario-crud
+  /functions/get-lobbies-pendientes:
+    get:
+      tags:
+      - Moderación
+      summary: Get lobbies pendientes
+      operationId: get_lobbies_pendientes
+      description: Operación del dominio P-05C. Identidades simuladas en API privada; no autentican individualmente
+        al usuario.
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: OK.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - OK
+                      message:
+                        type: string
+                      payload:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/LobbyPendiente'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                OK:
+                  summary: OK
+                  value:
+                    data:
+                      success: true
+                      code: OK
+                      message: Consulta exitosa
+                      payload:
+                      - id: id-ejemplo
+                        organizadorId: usuario-crud
+                        categoriaId: categoria-crud
+                        titulo: Encuentro de prueba
+                        descripcion: Encuentro ficticio
+                        fechaHora: '2027-01-30T15:00:00'
+                        zonaId: America/La_Paz
+                        cupoMaximo: 1
+                        tipoAcceso: AUTOMATICO
+                        visibilidad: PUBLICO
+                        nivel: PRINCIPIANTE
+                        estado: PENDIENTE_MODERACION
+                        latitud: 0
+                        longitud: 0
+                        nombreLugar: Lugar ficticio
+                        direccion: ''
+                        referencia: ''
+                        categoria: Ajedrez
+                        organizador: Organizador de prueba
+                        requiereVerificacionEdad: 0
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Faltan identificadores
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: 'Operación no permitida. Códigos: USER_INACTIVE, FORBIDDEN. El gateway también puede denegar
+            acceso con un cuerpo diferente (no verificado).'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_INACTIVE
+                        - FORBIDDEN
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_INACTIVE:
+                  summary: USER_INACTIVE
+                  value:
+                    data:
+                      success: false
+                      code: USER_INACTIVE
+                      message: Cuenta inactiva
+                      payload: null
+                FORBIDDEN:
+                  summary: FORBIDDEN
+                  value:
+                    data:
+                      success: false
+                      code: FORBIDDEN
+                      message: Operacion no permitida
+                      payload: null
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: USER_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_NOT_FOUND:
+                  summary: USER_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: USER_NOT_FOUND
+                      message: Usuario inexistente
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: usuarioId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: revisor-local-prueba
+  /functions/revisar-lobby:
+    post:
+      tags:
+      - Moderación
+      summary: Revisar lobby
+      operationId: revisar_lobby
+      description: Operación del dominio P-05C. Identidades simuladas en API privada; no autentican individualmente
+        al usuario.
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: UPDATED.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - UPDATED
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/LobbyRevisado'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                UPDATED:
+                  summary: UPDATED
+                  value:
+                    data:
+                      success: true
+                      code: UPDATED
+                      message: Registro actualizado
+                      payload:
+                        id: id-ejemplo
+                        titulo: Encuentro de prueba
+                        estado: ACTIVO
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS, INVALID_DATA.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                        - INVALID_DATA
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Faltan identificadores
+                      payload: null
+                INVALID_DATA:
+                  summary: INVALID_DATA
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_DATA
+                      message: Datos invalidos
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: 'Operación no permitida. Códigos: USER_INACTIVE, FORBIDDEN. El gateway también puede denegar
+            acceso con un cuerpo diferente (no verificado).'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_INACTIVE
+                        - FORBIDDEN
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_INACTIVE:
+                  summary: USER_INACTIVE
+                  value:
+                    data:
+                      success: false
+                      code: USER_INACTIVE
+                      message: Cuenta inactiva
+                      payload: null
+                FORBIDDEN:
+                  summary: FORBIDDEN
+                  value:
+                    data:
+                      success: false
+                      code: FORBIDDEN
+                      message: Operacion no permitida
+                      payload: null
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: USER_NOT_FOUND, LOBBY_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_NOT_FOUND
+                        - LOBBY_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_NOT_FOUND:
+                  summary: USER_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: USER_NOT_FOUND
+                      message: Usuario inexistente
+                      payload: null
+                LOBBY_NOT_FOUND:
+                  summary: LOBBY_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: LOBBY_NOT_FOUND
+                      message: Lobby inexistente
+                      payload: null
+        '409':
+          description: 'Conflicto con el estado actual. Códigos: INVALID_STATE.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - INVALID_STATE
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                INVALID_STATE:
+                  summary: INVALID_STATE
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_STATE
+                      message: Estado no permitido
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: id
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: ID_LOBBY_PENDIENTE_DE_PRUEBA
+      - name: usuarioId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: revisor-local-prueba
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+            example:
+              aprobar: true
+  /functions/resolver-solicitud:
+    post:
+      tags:
+      - Participaciones
+      summary: Resolver solicitud
+      operationId: resolver_solicitud
+      description: Operación del dominio P-05C. Identidades simuladas en API privada; no autentican individualmente
+        al usuario.
+      responses:
+        '200':
+          description: 'Operación exitosa. Códigos: UPDATED.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - true
+                      code:
+                        type: string
+                        enum:
+                        - UPDATED
+                      message:
+                        type: string
+                      payload:
+                        $ref: '#/components/schemas/Participacion'
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                UPDATED:
+                  summary: UPDATED
+                  value:
+                    data:
+                      success: true
+                      code: UPDATED
+                      message: Registro actualizado
+                      payload:
+                        lobbyId: lobby-crud
+                        usuarioId: participante-crud
+                        fechaUnion: '2026-12-09T01:04:42.518Z'
+                        estado: CONFIRMADA
+                        checkInRealizado: 0
+        '400':
+          description: 'Solicitud inválida. Códigos: MISSING_PARAMS, INVALID_DATA.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - MISSING_PARAMS
+                        - INVALID_DATA
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                MISSING_PARAMS:
+                  summary: MISSING_PARAMS
+                  value:
+                    data:
+                      success: false
+                      code: MISSING_PARAMS
+                      message: Faltan identificadores
+                      payload: null
+                INVALID_DATA:
+                  summary: INVALID_DATA
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_DATA
+                      message: Datos invalidos
+                      payload: null
+        '401':
+          description: Posible rechazo de autenticación del gateway; estado y formato específicos no verificados
+            en esta instancia.
+        '403':
+          description: 'Operación no permitida. Códigos: USER_INACTIVE, FORBIDDEN, AGE_VERIFICATION_REQUIRED. El
+            gateway también puede denegar acceso con un cuerpo diferente (no verificado).'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_INACTIVE
+                        - FORBIDDEN
+                        - AGE_VERIFICATION_REQUIRED
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_INACTIVE:
+                  summary: USER_INACTIVE
+                  value:
+                    data:
+                      success: false
+                      code: USER_INACTIVE
+                      message: Cuenta inactiva
+                      payload: null
+                FORBIDDEN:
+                  summary: FORBIDDEN
+                  value:
+                    data:
+                      success: false
+                      code: FORBIDDEN
+                      message: Operacion no permitida
+                      payload: null
+                AGE_VERIFICATION_REQUIRED:
+                  summary: AGE_VERIFICATION_REQUIRED
+                  value:
+                    data:
+                      success: false
+                      code: AGE_VERIFICATION_REQUIRED
+                      message: Categoria requiere verificacion de edad
+                      payload: null
+        '404':
+          description: 'Recurso inexistente o no visible. Códigos: USER_NOT_FOUND, LOBBY_NOT_FOUND, PARTICIPATION_NOT_FOUND,
+            CATEGORY_NOT_FOUND.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - USER_NOT_FOUND
+                        - LOBBY_NOT_FOUND
+                        - PARTICIPATION_NOT_FOUND
+                        - CATEGORY_NOT_FOUND
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                USER_NOT_FOUND:
+                  summary: USER_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: USER_NOT_FOUND
+                      message: Usuario inexistente
+                      payload: null
+                LOBBY_NOT_FOUND:
+                  summary: LOBBY_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: LOBBY_NOT_FOUND
+                      message: Lobby inexistente
+                      payload: null
+                PARTICIPATION_NOT_FOUND:
+                  summary: PARTICIPATION_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: PARTICIPATION_NOT_FOUND
+                      message: Participacion inexistente
+                      payload: null
+                CATEGORY_NOT_FOUND:
+                  summary: CATEGORY_NOT_FOUND
+                  value:
+                    data:
+                      success: false
+                      code: CATEGORY_NOT_FOUND
+                      message: Categoria inexistente
+                      payload: null
+        '409':
+          description: 'Conflicto con el estado actual. Códigos: INVALID_STATE, LOBBY_FULL.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - INVALID_STATE
+                        - LOBBY_FULL
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                INVALID_STATE:
+                  summary: INVALID_STATE
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_STATE
+                      message: Estado no permitido
+                      payload: null
+                LOBBY_FULL:
+                  summary: LOBBY_FULL
+                  value:
+                    data:
+                      success: false
+                      code: LOBBY_FULL
+                      message: No quedan cupos
+                      payload: null
+        '422':
+          description: 'Fecha inválida o vencida. Códigos: INVALID_DATE.'
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                properties:
+                  data:
+                    type: object
+                    required:
+                    - success
+                    - code
+                    - message
+                    - payload
+                    properties:
+                      success:
+                        type: boolean
+                        enum:
+                        - false
+                      code:
+                        type: string
+                        enum:
+                        - INVALID_DATE
+                      message:
+                        type: string
+                      payload:
+                        type: object
+                        nullable: true
+                        not:
+                          type: object
+                  metadata:
+                    $ref: '#/components/schemas/Metadata'
+              examples:
+                INVALID_DATE:
+                  summary: INVALID_DATE
+                  value:
+                    data:
+                      success: false
+                      code: INVALID_DATE
+                      message: Fecha invalida
+                      payload: null
+        '500':
+          description: Excepción técnica o error interno; el formato del gateway no está garantizado.
+        default:
+          description: Otros errores HTTP del gateway; formato no garantizado.
+      parameters:
+      - name: lobbyId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: lobby-crud
+      - name: usuarioId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: usuario-crud
+      - name: participanteId
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+        example: participante-crud
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+            example:
+              aprobar: true
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: Clave privada SQLite Cloud, sin incluirla en el documento.
+  schemas:
+    Categoria:
+      type: object
+      required:
+      - id
+      - nombre
+      - requiereVerificacionEdad
+      properties:
+        id:
+          type: string
+        nombre:
+          type: string
+        requiereVerificacionEdad:
+          type: integer
+          enum:
+          - 0
+          - 1
+    Usuario:
+      type: object
+      required:
+      - id
+      - nombre
+      - reputacionKarma
+      - estado
+      properties:
+        id:
+          type: string
+        nombre:
+          type: string
+        reputacionKarma:
+          type: integer
+        estado:
+          type: string
+    Lobby:
+      type: object
+      required:
+      - id
+      - organizadorId
+      - categoriaId
+      - titulo
+      - descripcion
+      - fechaHora
+      - zonaId
+      - cupoMaximo
+      - tipoAcceso
+      - visibilidad
+      - nivel
+      - estado
+      properties:
+        id:
+          type: string
+        organizadorId:
+          type: string
+        categoriaId:
+          type: string
+        titulo:
+          type: string
+        descripcion:
+          type: string
+        fechaHora:
+          type: string
+          description: Fecha y hora local sin offset; las escrituras requieren fecha futura en America/La_Paz.
+        zonaId:
+          type: string
+          enum:
+          - America/La_Paz
+        cupoMaximo:
+          type: integer
+          minimum: 1
+        tipoAcceso:
+          type: string
+          enum:
+          - AUTOMATICO
+          - CON_APROBACION
+        visibilidad:
+          type: string
+          enum:
+          - PUBLICO
+          - PRIVADO
+        nivel:
+          type: string
+          enum:
+          - PRINCIPIANTE
+          - AVANZADO
+        estado:
+          type: string
+          enum:
+          - PENDIENTE_MODERACION
+          - ACTIVO
+          - LLENO
+          - EN_PROCESO
+          - FINALIZADO
+          - BLOQUEADO
+    LobbyDetalle:
+      type: object
+      required:
+      - id
+      - organizadorId
+      - categoriaId
+      - titulo
+      - descripcion
+      - fechaHora
+      - zonaId
+      - cupoMaximo
+      - tipoAcceso
+      - visibilidad
+      - nivel
+      - estado
+      - latitud
+      - longitud
+      - nombreLugar
+      - direccion
+      - referencia
+      - categoria
+      - organizador
+      - participantesConfirmados
+      properties:
+        id:
+          type: string
+        organizadorId:
+          type: string
+        categoriaId:
+          type: string
+        titulo:
+          type: string
+        descripcion:
+          type: string
+        fechaHora:
+          type: string
+          description: Fecha y hora local sin offset; las escrituras requieren fecha futura en America/La_Paz.
+        zonaId:
+          type: string
+          enum:
+          - America/La_Paz
+        cupoMaximo:
+          type: integer
+          minimum: 1
+        tipoAcceso:
+          type: string
+          enum:
+          - AUTOMATICO
+          - CON_APROBACION
+        visibilidad:
+          type: string
+          enum:
+          - PUBLICO
+          - PRIVADO
+        nivel:
+          type: string
+          enum:
+          - PRINCIPIANTE
+          - AVANZADO
+        estado:
+          type: string
+          enum:
+          - PENDIENTE_MODERACION
+          - ACTIVO
+          - LLENO
+          - EN_PROCESO
+          - FINALIZADO
+          - BLOQUEADO
+        latitud:
+          type: number
+        longitud:
+          type: number
+        nombreLugar:
+          type: string
+        direccion:
+          type: string
+        referencia:
+          type: string
+        categoria:
+          type: string
+        organizador:
+          type: string
+        participantesConfirmados:
+          type: integer
+    LobbyCategoria:
+      type: object
+      required:
+      - id
+      - titulo
+      - descripcion
+      - categoriaId
+      - fechaHora
+      - cupoMaximo
+      - estado
+      - participantesConfirmados
+      properties:
+        id:
+          type: string
+        titulo:
+          type: string
+        descripcion:
+          type: string
+        categoriaId:
+          type: string
+        fechaHora:
+          type: string
+          description: Fecha y hora local sin offset; las escrituras requieren fecha futura en America/La_Paz.
+        cupoMaximo:
+          type: integer
+          minimum: 1
+        estado:
+          type: string
+          enum:
+          - PENDIENTE_MODERACION
+          - ACTIVO
+          - LLENO
+          - EN_PROCESO
+          - FINALIZADO
+          - BLOQUEADO
+        participantesConfirmados:
+          type: integer
+    LobbyAdministrativo:
+      type: object
+      required:
+      - id
+      - titulo
+      - descripcion
+      - fechaHora
+      - cupoMaximo
+      - estado
+      - categoria
+      - organizador
+      properties:
+        id:
+          type: string
+        titulo:
+          type: string
+        descripcion:
+          type: string
+        fechaHora:
+          type: string
+          description: Fecha y hora local sin offset; las escrituras requieren fecha futura en America/La_Paz.
+        cupoMaximo:
+          type: integer
+          minimum: 1
+        estado:
+          type: string
+          enum:
+          - PENDIENTE_MODERACION
+          - ACTIVO
+          - LLENO
+          - EN_PROCESO
+          - FINALIZADO
+          - BLOQUEADO
+        categoria:
+          type: string
+        organizador:
+          type: string
+    LobbyCreado:
+      type: object
+      required:
+      - id
+      - titulo
+      - tipoAcceso
+      - visibilidad
+      - nivel
+      - estado
+      properties:
+        id:
+          type: string
+        titulo:
+          type: string
+        tipoAcceso:
+          type: string
+          enum:
+          - AUTOMATICO
+          - CON_APROBACION
+        visibilidad:
+          type: string
+          enum:
+          - PUBLICO
+          - PRIVADO
+        nivel:
+          type: string
+          enum:
+          - PRINCIPIANTE
+          - AVANZADO
+        estado:
+          type: string
+          enum:
+          - PENDIENTE_MODERACION
+          - ACTIVO
+          - LLENO
+          - EN_PROCESO
+          - FINALIZADO
+          - BLOQUEADO
+    LobbyActualizado:
+      type: object
+      required:
+      - id
+      - titulo
+      - descripcion
+      - cupoMaximo
+      - tipoAcceso
+      - visibilidad
+      - nivel
+      - estado
+      properties:
+        id:
+          type: string
+        titulo:
+          type: string
+        descripcion:
+          type: string
+        cupoMaximo:
+          type: integer
+          minimum: 1
+        tipoAcceso:
+          type: string
+          enum:
+          - AUTOMATICO
+          - CON_APROBACION
+        visibilidad:
+          type: string
+          enum:
+          - PUBLICO
+          - PRIVADO
+        nivel:
+          type: string
+          enum:
+          - PRINCIPIANTE
+          - AVANZADO
+        estado:
+          type: string
+          enum:
+          - PENDIENTE_MODERACION
+          - ACTIVO
+          - LLENO
+          - EN_PROCESO
+          - FINALIZADO
+          - BLOQUEADO
+    LobbyEliminado:
+      type: object
+      required:
+      - id
+      - titulo
+      properties:
+        id:
+          type: string
+        titulo:
+          type: string
+    Participacion:
+      type: object
+      required:
+      - lobbyId
+      - usuarioId
+      - fechaUnion
+      - estado
+      - checkInRealizado
+      properties:
+        lobbyId:
+          type: string
+        usuarioId:
+          type: string
+        fechaUnion:
+          type: string
+          description: Marca temporal de inscripción.
+        estado:
+          type: string
+          enum:
+          - PENDIENTE
+          - CONFIRMADA
+          - RECHAZADA
+          - CANCELADA
+        checkInRealizado:
+          type: integer
+          enum:
+          - 0
+          - 1
+    ParticipacionDetalle:
+      type: object
+      required:
+      - lobbyId
+      - usuarioId
+      - fechaUnion
+      - estado
+      - checkInRealizado
+      - nombre
+      properties:
+        lobbyId:
+          type: string
+        usuarioId:
+          type: string
+        fechaUnion:
+          type: string
+          description: Marca temporal de inscripción.
+        estado:
+          type: string
+          enum:
+          - PENDIENTE
+          - CONFIRMADA
+          - RECHAZADA
+          - CANCELADA
+        checkInRealizado:
+          type: integer
+          enum:
+          - 0
+          - 1
+        nombre:
+          type: string
+    LobbyPublico:
+      type: object
+      required:
+      - id
+      - organizadorId
+      - categoriaId
+      - titulo
+      - descripcion
+      - fechaHora
+      - zonaId
+      - cupoMaximo
+      - tipoAcceso
+      - visibilidad
+      - nivel
+      - estado
+      - latitud
+      - longitud
+      - nombreLugar
+      - categoria
+      - organizador
+      - participantesConfirmados
+      properties:
+        id:
+          type: string
+        organizadorId:
+          type: string
+        categoriaId:
+          type: string
+        titulo:
+          type: string
+        descripcion:
+          type: string
+        fechaHora:
+          type: string
+          description: Fecha y hora local sin offset; las escrituras requieren fecha futura en America/La_Paz.
+        zonaId:
+          type: string
+          enum:
+          - America/La_Paz
+        cupoMaximo:
+          type: integer
+          minimum: 1
+        tipoAcceso:
+          type: string
+          enum:
+          - AUTOMATICO
+          - CON_APROBACION
+        visibilidad:
+          type: string
+          enum:
+          - PUBLICO
+          - PRIVADO
+        nivel:
+          type: string
+          enum:
+          - PRINCIPIANTE
+          - AVANZADO
+        estado:
+          type: string
+          enum:
+          - PENDIENTE_MODERACION
+          - ACTIVO
+          - LLENO
+          - EN_PROCESO
+          - FINALIZADO
+          - BLOQUEADO
+        latitud:
+          type: number
+        longitud:
+          type: number
+        nombreLugar:
+          type: string
+        categoria:
+          type: string
+        organizador:
+          type: string
+        participantesConfirmados:
+          type: integer
+    MisLobby:
+      type: object
+      required:
+      - id
+      - organizadorId
+      - categoriaId
+      - titulo
+      - descripcion
+      - fechaHora
+      - zonaId
+      - cupoMaximo
+      - tipoAcceso
+      - visibilidad
+      - nivel
+      - estado
+      - categoria
+      - organizador
+      - esOrganizador
+      - estadoParticipacion
+      - participantesConfirmados
+      properties:
+        id:
+          type: string
+        organizadorId:
+          type: string
+        categoriaId:
+          type: string
+        titulo:
+          type: string
+        descripcion:
+          type: string
+        fechaHora:
+          type: string
+          description: Fecha y hora local sin offset; las escrituras requieren fecha futura en America/La_Paz.
+        zonaId:
+          type: string
+          enum:
+          - America/La_Paz
+        cupoMaximo:
+          type: integer
+          minimum: 1
+        tipoAcceso:
+          type: string
+          enum:
+          - AUTOMATICO
+          - CON_APROBACION
+        visibilidad:
+          type: string
+          enum:
+          - PUBLICO
+          - PRIVADO
+        nivel:
+          type: string
+          enum:
+          - PRINCIPIANTE
+          - AVANZADO
+        estado:
+          type: string
+          enum:
+          - PENDIENTE_MODERACION
+          - ACTIVO
+          - LLENO
+          - EN_PROCESO
+          - FINALIZADO
+          - BLOQUEADO
+        categoria:
+          type: string
+        organizador:
+          type: string
+        esOrganizador:
+          type: integer
+          enum:
+          - 0
+          - 1
+        estadoParticipacion:
+          anyOf:
+          - type: string
+            enum:
+            - PENDIENTE
+            - CONFIRMADA
+            - RECHAZADA
+            - CANCELADA
+          - type: object
+            nullable: true
+            not:
+              type: object
+        participantesConfirmados:
+          type: integer
+    LobbyPendiente:
+      type: object
+      required:
+      - id
+      - organizadorId
+      - categoriaId
+      - titulo
+      - descripcion
+      - fechaHora
+      - zonaId
+      - cupoMaximo
+      - tipoAcceso
+      - visibilidad
+      - nivel
+      - estado
+      - latitud
+      - longitud
+      - nombreLugar
+      - direccion
+      - referencia
+      - categoria
+      - organizador
+      - requiereVerificacionEdad
+      properties:
+        id:
+          type: string
+        organizadorId:
+          type: string
+        categoriaId:
+          type: string
+        titulo:
+          type: string
+        descripcion:
+          type: string
+        fechaHora:
+          type: string
+          description: Fecha y hora local sin offset; las escrituras requieren fecha futura en America/La_Paz.
+        zonaId:
+          type: string
+          enum:
+          - America/La_Paz
+        cupoMaximo:
+          type: integer
+          minimum: 1
+        tipoAcceso:
+          type: string
+          enum:
+          - AUTOMATICO
+          - CON_APROBACION
+        visibilidad:
+          type: string
+          enum:
+          - PUBLICO
+          - PRIVADO
+        nivel:
+          type: string
+          enum:
+          - PRINCIPIANTE
+          - AVANZADO
+        estado:
+          type: string
+          enum:
+          - PENDIENTE_MODERACION
+          - ACTIVO
+          - LLENO
+          - EN_PROCESO
+          - FINALIZADO
+          - BLOQUEADO
+        latitud:
+          type: number
+        longitud:
+          type: number
+        nombreLugar:
+          type: string
+        direccion:
+          type: string
+        referencia:
+          type: string
+        categoria:
+          type: string
+        organizador:
+          type: string
+        requiereVerificacionEdad:
+          type: integer
+          enum:
+          - 0
+          - 1
+    LobbyRevisado:
+      type: object
+      required:
+      - id
+      - titulo
+      - estado
+      properties:
+        id:
+          type: string
+        titulo:
+          type: string
+        estado:
+          type: string
+          enum:
+          - PENDIENTE_MODERACION
+          - ACTIVO
+          - LLENO
+          - EN_PROCESO
+          - FINALIZADO
+          - BLOQUEADO
+    CrearCategoria:
+      type: object
+      required:
+      - id
+      - nombre
+      - requiereVerificacionEdad
+      properties:
+        id:
+          type: string
+          minLength: 1
+        nombre:
+          type: string
+          minLength: 1
+        requiereVerificacionEdad:
+          type: integer
+          enum:
+          - 0
+          - 1
+    ActualizarCategoria:
+      type: object
+      required:
+      - nombre
+      - requiereVerificacionEdad
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+        requiereVerificacionEdad:
+          type: integer
+          enum:
+          - 0
+          - 1
+    CrearUsuario:
+      type: object
+      required:
+      - id
+      - nombre
+      - email
+      properties:
+        id:
+          type: string
+          minLength: 1
+        nombre:
+          type: string
+          minLength: 1
+        email:
+          type: string
+    ActualizarUsuario:
+      type: object
+      required:
+      - nombre
+      - email
+      properties:
+        nombre:
+          type: string
+          minLength: 1
+        email:
+          type: string
+    CrearLobby:
+      type: object
+      required:
+      - organizadorId
+      - categoriaId
+      - titulo
+      - descripcion
+      - fechaHora
+      - zonaId
+      - cupoMaximo
+      - tipoAcceso
+      - visibilidad
+      - nivel
+      - latitud
+      - longitud
+      - nombreLugar
+      properties:
+        organizadorId:
+          type: string
+          minLength: 1
+        categoriaId:
+          type: string
+          minLength: 1
+        titulo:
+          type: string
+          minLength: 1
+        descripcion:
+          type: string
+          minLength: 1
+        fechaHora:
+          type: string
+          description: Fecha y hora local sin offset; las escrituras requieren fecha futura en America/La_Paz.
+        zonaId:
+          type: string
+          enum:
+          - America/La_Paz
+        cupoMaximo:
+          type: integer
+          minimum: 1
+        tipoAcceso:
+          type: string
+          enum:
+          - AUTOMATICO
+          - CON_APROBACION
+        visibilidad:
+          type: string
+          enum:
+          - PUBLICO
+          - PRIVADO
+        nivel:
+          type: string
+          enum:
+          - PRINCIPIANTE
+          - AVANZADO
+        latitud:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitud:
+          type: number
+          minimum: -180
+          maximum: 180
+        nombreLugar:
+          type: string
+          minLength: 1
+        direccion:
+          type: string
+          nullable: true
+        referencia:
+          type: string
+          nullable: true
+    ActualizarLobby:
+      type: object
+      required:
+      - categoriaId
+      - titulo
+      - descripcion
+      - fechaHora
+      - zonaId
+      - cupoMaximo
+      - tipoAcceso
+      - visibilidad
+      - nivel
+      - latitud
+      - longitud
+      - nombreLugar
+      properties:
+        categoriaId:
+          type: string
+          minLength: 1
+        titulo:
+          type: string
+          minLength: 1
+        descripcion:
+          type: string
+          minLength: 1
+        fechaHora:
+          type: string
+          description: Fecha y hora local sin offset; las escrituras requieren fecha futura en America/La_Paz.
+        zonaId:
+          type: string
+          enum:
+          - America/La_Paz
+        cupoMaximo:
+          type: integer
+          minimum: 1
+        tipoAcceso:
+          type: string
+          enum:
+          - AUTOMATICO
+          - CON_APROBACION
+        visibilidad:
+          type: string
+          enum:
+          - PUBLICO
+          - PRIVADO
+        nivel:
+          type: string
+          enum:
+          - PRINCIPIANTE
+          - AVANZADO
+        latitud:
+          type: number
+          minimum: -90
+          maximum: 90
+        longitud:
+          type: number
+          minimum: -180
+          maximum: 180
+        nombreLugar:
+          type: string
+          minLength: 1
+        direccion:
+          type: string
+          nullable: true
+        referencia:
+          type: string
+          nullable: true
+    CrearParticipacion:
+      type: object
+      required:
+      - lobbyId
+      - usuarioId
+      properties:
+        lobbyId:
+          type: string
+          minLength: 1
+        usuarioId:
+          type: string
+          minLength: 1
+        codigoInvitacion:
+          type: string
+    Decision:
+      type: object
+      required:
+      - aprobar
+      properties:
+        aprobar:
+          type: boolean
+    Metadata:
+      type: object
+      description: Metadatos agregados por SQLite Cloud; campos variables.
+      properties:
+        connectedMs:
+          type: number
+        executedMs:
+          type: number
+        elapsedMs:
+          type: number
+        functionPreparedMs:
+          type: number
+        functionExecutedMs:
+          type: number
+      additionalProperties: true
