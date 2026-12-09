@@ -4,7 +4,7 @@
 
 ## Propiedad de archivos
 
-Las rutas Kotlin de la tabla son relativas a `app/src/main/java/com/example/vamospues/`.
+Las rutas Kotlin de la tabla son relativas a `app/src/main/java/com/upb/vamospues/`.
 
 | Archivo | Propietario | Uso |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Las rutas Kotlin de la tabla son relativas a `app/src/main/java/com/example/vamo
 | `data/lobbies/ParticipacionComandos.kt` | A | Implementa D |
 | `data/lobbies/RemoteLobbiesReadContract.kt` | A | Contrato para la adaptación final tras los PRs |
 | `data/remote/vamospues/common/DecisionDto.kt` | A | Reutilizan C y D |
-| `app/src/test/java/com/example/vamospues/model/LobbyReadModelsTest.kt` | A | Semántica de conteos y visibilidad |
+| `app/src/test/java/com/upb/vamospues/model/LobbyReadModelsTest.kt` | A | Semántica de conteos y visibilidad |
 | `docs/api/android-contracts.md` | A | Contrato compartido |
 
 B es propietario de los archivos de servicio, DTOs y mappers de sus lecturas, incluido el DTO de `get-lobby` (`LobbyDetalleDto`). D es propietario de los archivos de servicio, DTOs y mappers de participaciones, incluido el DTO de `get-participaciones` (`ParticipacionDetalleDto`). C es propietario de los archivos de comandos de lobby, moderación y composición del detalle. C compone con `LobbyLecturas` y `ParticipacionComandos`, usando los modelos compartidos. Las implementaciones y pruebas de cada persona pueden compilar con una implementación de prueba de la interfaz que necesitan.
@@ -32,7 +32,7 @@ B es propietario de los archivos de servicio, DTOs y mappers de sus lecturas, in
 
 ## Firmas de componentes
 
-Las cuatro interfaces están en `com.example.vamospues.data.lobbies`. Devuelven `ApiCallResult<T>` para conservar HTTP, código y mensaje. El parámetro `usuarioId` identifica al actor de prueba de la operación, salvo en los endpoints de participación donde el propio actor también es el usuario de la participación. El servidor decide la visibilidad y las transiciones.
+Las cuatro interfaces están en `com.upb.vamospues.data.lobbies`. Devuelven `ApiCallResult<T>` para conservar HTTP, código y mensaje. El parámetro `usuarioId` identifica al actor de prueba de la operación, salvo en los endpoints de participación donde el propio actor también es el usuario de la participación. El servidor decide la visibilidad y las transiciones.
 
 ~~~kotlin
 interface LobbyLecturas {
@@ -78,11 +78,11 @@ interface ParticipacionComandos {
 | `cancelarParticipacion`, `resolverSolicitud` | POST `actualizar-participacion?lobbyId&usuarioId`, POST `resolver-solicitud?lobbyId&usuarioId&participanteId` |
 | `eliminarParticipacion` | POST `eliminar-participacion?lobbyId&usuarioId`, reservado para limpieza |
 
-C devuelve el ID del payload de creación al publicar y el estado del payload de revisión al moderar. Actualizar y eliminar un lobby comunican el éxito con `Unit`. C y D usan `com.example.vamospues.data.remote.vamospues.common.DecisionDto(aprobar: Boolean)` para el cuerpo `{"aprobar":...}` de revisión y resolución. La cancelación usa la actualización de participación. La eliminación queda como operación independiente.
+C devuelve el ID del payload de creación al publicar y el estado del payload de revisión al moderar. Actualizar y eliminar un lobby comunican el éxito con `Unit`. C y D usan `com.upb.vamospues.data.remote.vamospues.common.DecisionDto(aprobar: Boolean)` para el cuerpo `{"aprobar":...}` de revisión y resolución. La cancelación usa la actualización de participación. La eliminación queda como operación independiente.
 
 ## Lecturas para la integración final
 
-`RemoteLobbiesReadContract` vive en `com.example.vamospues.data.lobbies`. La adaptación final de A resolverá el actor de sesión y expondrá a UI los resultados de dominio con el tipo `Resultado` existente.
+`RemoteLobbiesReadContract` vive en `com.upb.vamospues.data.lobbies`. La adaptación final de A resolverá el actor de sesión y expondrá a UI los resultados de dominio con el tipo `Resultado` existente.
 
 ~~~kotlin
 interface RemoteLobbiesReadContract {

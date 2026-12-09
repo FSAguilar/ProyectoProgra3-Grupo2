@@ -30,13 +30,13 @@ fun String.buildConfigString(): String = buildString {
 }
 
 android {
-    namespace = "com.example.vamospues"
+    namespace = "com.upb.vamospues"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.vamospues"
+        applicationId = "com.upb.vamospues"
         minSdk = 24
         targetSdk = 37
         versionCode = 2
