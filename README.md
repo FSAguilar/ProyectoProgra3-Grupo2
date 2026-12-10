@@ -93,7 +93,7 @@ La integración de QR Server conserva su caché de PNG en `cacheDir/qr_demo`, fu
 app/
 ├── schemas/                 Esquemas Room exportados
 └── src/
-    ├── main/java/com/example/vamospues/
+    ├── main/java/com/upb/vamospues/
     │   ├── Config.kt
     │   ├── MainActivity.kt
     │   ├── model/           Modelos y reglas del dominio

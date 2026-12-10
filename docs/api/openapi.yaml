@@ -1,14 +1,62 @@
 openapi: 3.0.3
 info:
   title: VamosPues API
-  version: 0.3.0
-  description: API de VamosPues
+  version: 0.4.0
+  description: API de VamosPues. Las rutas vp2-* reciben Firebase ID tokens en el cuerpo JSON.
 servers:
 - url: https://cwey99ozok.g1.gateway.sqlite.cloud/v2
   description: SQLite Cloud (gateway del proyecto)
 security:
 - BearerAuth: []
 paths:
+  /functions/vp2-me:
+    post:
+      tags: [Autenticación]
+      summary: Obtener perfil propio autenticado
+      operationId: vp2_me
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AuthenticatedRequest'}
+            example: {firebaseToken: ID_TOKEN, datos: {}}
+      responses:
+        '200': {$ref: '#/components/responses/ProfileResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/ProfileNotFound'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-crear-mi-perfil:
+    post:
+      tags: [Autenticación]
+      summary: Crear idempotentemente el perfil propio
+      operationId: vp2_crear_mi_perfil
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProfileWriteRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/ProfileResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-actualizar-mi-perfil:
+    post:
+      tags: [Autenticación]
+      summary: Actualizar nombre del perfil propio
+      operationId: vp2_actualizar_mi_perfil
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProfileWriteRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/UpdatedProfileResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/ProfileNotFound'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
   /functions/get-lobbies:
     get:
       tags:
@@ -5049,8 +5097,70 @@ components:
     BearerAuth:
       type: http
       scheme: bearer
-      description: Clave privada SQLite Cloud, sin incluirla en el documento.
+      bearerFormat: Firebase ID token
+      description: Las rutas vp2 reciben el token como firebaseToken en el JSON.
+  responses:
+    BadRequest:
+      description: Datos inválidos.
+    Unauthorized:
+      description: Token ausente, inválido, expirado o de otro proyecto.
+    ProfileNotFound:
+      description: Perfil propio inexistente.
+    AuthUnavailable:
+      description: Servicio de claves públicas Firebase temporalmente inaccesible.
+    ProfileResponse:
+      description: Perfil privado.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/EnvelopeProfile'}
+    UpdatedProfileResponse:
+      description: Perfil actualizado.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/EnvelopeProfile'}
   schemas:
+    AuthenticatedRequest:
+      type: object
+      required: [firebaseToken, datos]
+      additionalProperties: false
+      properties:
+        firebaseToken: {type: string, description: ID token; no registrar ni persistir}
+        datos: {type: object, additionalProperties: true}
+    ProfileWriteRequest:
+      type: object
+      required: [firebaseToken, datos]
+      additionalProperties: false
+      properties:
+        firebaseToken: {type: string}
+        datos:
+          type: object
+          required: [nombre]
+          additionalProperties: false
+          properties:
+            nombre: {type: string, minLength: 2, maxLength: 80}
+    EnvelopeProfile:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [success, code, message, payload]
+          properties:
+            success: {type: boolean}
+            code: {type: string}
+            message: {type: string}
+            payload: {$ref: '#/components/schemas/PrivateProfile'}
+    PrivateProfile:
+      type: object
+      required: [id, nombre, email, reputacionKarma, estado, rol]
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        nombre: {type: string}
+        email: {type: string, format: email}
+        reputacionKarma: {type: integer}
+        estado: {type: string, enum: [ACTIVA, SUSPENDIDA, BANEADA]}
+        rol: {type: string, enum: [USUARIO, REVISOR, ADMINISTRADOR]}
     Categoria:
       type: object
       required:

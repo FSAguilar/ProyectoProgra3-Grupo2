@@ -3,7 +3,7 @@
 Rama: `feature/vp-api-lecturas`. Contratos base: [android-contracts.md](android-contracts.md) y [OpenAPI 0.3.0](openapi.yaml).
 Este PR no cambia `LobbiesRepository`, `VamosPuesDependencias` ni ningún archivo de A. La UI sigue usando el repositorio local. Este documento indica qué debe cambiar A en la activación final (P-09A.4).
 
-Las rutas Kotlin son relativas a `app/src/main/java/com/example/vamospues/`.
+Las rutas Kotlin son relativas a `app/src/main/java/com/upb/vamospues/`.
 
 ## 1. Qué entrega B
 

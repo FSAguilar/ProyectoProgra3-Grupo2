@@ -103,7 +103,7 @@ Indexar FKs y consultas relevantes; definir explícitamente políticas de borrad
 ### Estructura objetivo
 
 ```text
-com.example.vamospues/
+com.upb.vamospues/
 ├── data/
 │   ├── FakeData.kt
 │   ├── remote/
