@@ -30,6 +30,12 @@ B es propietario de los archivos de servicio, DTOs y mappers de sus lecturas, in
 - `ParticipanteVisible` conserva `lobbyId`, `usuarioId`, `fechaUnion: Instant`, `estado: EstadoParticipacion`, `checkInRealizado: Boolean` y `nombre: String?`. Los POST de participaciones devuelven un payload sin nombre. `fechaHora` del lobby es `LocalDateTime` y su zona, cuando viene, es `ZoneId`.
 - Los mappers comparten las conversiones de dominio de `LobbyMappers.kt`. Las fechas, enums y enteros de bandera se convierten según OpenAPI. `ACTIVO` corresponde a lobby y `ACTIVA` a cuenta. La rehidratación de Room mantiene sus invariantes sobre participaciones; las proyecciones de la API se mapean a los modelos de lectura.
 
+## C1 · Perfil autenticado remoto
+
+Las funciones `vp2-me`, `vp2-crear-mi-perfil` y `vp2-actualizar-mi-perfil` usan `POST /v2/functions/{nombre}` con el cuerpo `{firebaseToken, datos}`. El UID y el correo proceden del token Firebase verificado; el cliente no envía actor, rol ni karma. `vp2-me` devuelve `404 USER_NOT_FOUND` si aún no existe el perfil. El payload privado exige `id`, `nombre`, `email`, `reputacionKarma`, `estado` y `rol`.
+
+El token solo se envía al origen SQLite Cloud autorizado, nunca a APIs auxiliares, query strings o logs. El cliente debe distinguir `401` de `403`, no reintentar automáticamente escrituras POST y tratar un `404` inequívoco de `vp2-me` como perfil remoto ausente.
+
 ## Firmas de componentes
 
 ### Rutas backend `vp2-*`
