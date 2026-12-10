@@ -4,13 +4,12 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.upb.vamospues.BuildConfig
-import com.upb.vamospues.data.ID_REVISOR_DE_PRUEBA
 import com.upb.vamospues.data.VamosPuesDependencias
 import com.upb.vamospues.data.lobbies.IdentidadLocal
 import com.upb.vamospues.data.lobbies.LobbiesRepository
 import com.upb.vamospues.data.lobbies.PublicacionPendiente
 import com.upb.vamospues.model.enums.EstadoCuenta
+import com.upb.vamospues.model.enums.RolUsuario
 import com.upb.vamospues.util.Resultado
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -31,8 +30,12 @@ class RevisionLocalViewModel(
     identidad: IdentidadLocal,
 ) : ViewModel() {
     val uiState = identidad.observarUsuarioActual().flatMapLatest { usuario ->
-        if (!BuildConfig.DEBUG || usuario?.id != ID_REVISOR_DE_PRUEBA || usuario.estado != EstadoCuenta.ACTIVA) {
-            flowOf(RevisionLocalUiState("Selecciona un revisor de prueba autorizado."))
+        val puedeRevisar = usuario != null &&
+            (usuario.rol == RolUsuario.REVISOR || usuario.rol == RolUsuario.ADMINISTRADOR) &&
+            usuario.estado == EstadoCuenta.ACTIVA
+
+        if (!puedeRevisar) {
+            flowOf(RevisionLocalUiState("No tienes autorización para revisar lobbies."))
         } else {
             repository.observarPendientesRevision().map { resultado ->
                 when (resultado) {

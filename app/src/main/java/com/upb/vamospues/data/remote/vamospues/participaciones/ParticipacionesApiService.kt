@@ -1,42 +1,38 @@
 package com.upb.vamospues.data.remote.vamospues.participaciones
 
 import com.upb.vamospues.data.remote.vamospues.common.ApiEnvelope
-import com.upb.vamospues.data.remote.vamospues.common.DecisionDto
+import com.upb.vamospues.data.remote.vamospues.common.SolicitudAutenticada
 import retrofit2.Response
 import retrofit2.http.Body
-import retrofit2.http.GET
 import retrofit2.http.POST
-import retrofit2.http.Query
 
 interface ParticipacionesApiService {
-    @GET("functions/get-participaciones")
+    @POST("functions/vp2-get-participaciones")
     suspend fun listar(
-        @Query("lobbyId") lobbyId: String,
-        @Query("usuarioId") usuarioId: String,
+        @Body solicitud: SolicitudAutenticada<GetParticipacionesDatosDto>,
     ): Response<ApiEnvelope<List<ParticipacionDetalleDto?>>>
 
-    @POST("functions/crear-participacion")
+    @POST("functions/vp2-crear-participacion")
     suspend fun crear(
-        @Body body: CrearParticipacionDto,
+        @Body solicitud: SolicitudAutenticada<CrearParticipacionDatosDto>,
     ): Response<ApiEnvelope<ParticipacionDto>>
 
-    @POST("functions/actualizar-participacion")
-    suspend fun actualizar(
-        @Query("lobbyId") lobbyId: String,
-        @Query("usuarioId") usuarioId: String,
-    ): Response<ApiEnvelope<ParticipacionDto>>
-
-    @POST("functions/eliminar-participacion")
+    @POST("functions/vp2-eliminar-participacion")
     suspend fun eliminar(
-        @Query("lobbyId") lobbyId: String,
-        @Query("usuarioId") usuarioId: String,
+        @Body solicitud: SolicitudAutenticada<EliminarParticipacionDatosDto>,
     ): Response<ApiEnvelope<ParticipacionDto>>
 
-    @POST("functions/resolver-solicitud")
+    @POST("functions/vp2-resolver-solicitud")
     suspend fun resolver(
-        @Query("lobbyId") lobbyId: String,
-        @Query("usuarioId") organizadorId: String,
-        @Query("participanteId") participanteId: String,
-        @Body decision: DecisionDto,
+        @Body solicitud: SolicitudAutenticada<ResolverSolicitudDatosDto>,
     ): Response<ApiEnvelope<ParticipacionDto>>
 }
+
+data class GetParticipacionesDatosDto(val lobbyId: String)
+data class CrearParticipacionDatosDto(val lobbyId: String, val codigoInvitacion: String? = null)
+data class EliminarParticipacionDatosDto(val lobbyId: String)
+data class ResolverSolicitudDatosDto(
+    val lobbyId: String,
+    val participanteId: String,
+    val aprobar: Boolean,
+)
