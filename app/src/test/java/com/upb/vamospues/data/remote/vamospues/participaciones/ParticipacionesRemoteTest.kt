@@ -49,9 +49,10 @@ class ParticipacionesRemoteTest {
         assertEquals(EstadoParticipacion.PENDIENTE, creada.data.payload!!.estado)
         comprobarPost("/v2/functions/vp2-crear-participacion")
 
-        server.enqueue(respuesta(200, "DELETED", participacionJson("CANCELADA")))
-        comandos.cancelarParticipacion("lobby-1", "user-1")
-        comprobarPost("/v2/functions/vp2-eliminar-participacion")
+        server.enqueue(respuesta(200, "UPDATED", participacionJson("CANCELADA")))
+        val cancelada = comandos.cancelarParticipacion("lobby-1", "user-1") as ApiCallResult.Success
+        assertEquals(EstadoParticipacion.CANCELADA, cancelada.data.payload!!.estado)
+        comprobarPost("/v2/functions/vp2-actualizar-participacion")
 
         server.enqueue(respuesta(200, "UPDATED", participacionJson("CONFIRMADA")))
         comandos.resolverSolicitud("lobby-1", "organizador-1", "user-1", aprobar = true)

@@ -76,6 +76,51 @@ class FirebaseAuthRepository(
             Resultado.Error("No se pudo procesar la recuperación. Intenta de nuevo.")
         }
 
+    override suspend fun enviarVerificacion(identidad: UsuarioAutenticado): Resultado<Unit> =
+        operarConUsuario(identidad, "No se pudo enviar el correo de verificación.") { usuario ->
+            if (!usuario.isEmailVerified) usuario.sendEmailVerification().await()
+        }
+
+    override suspend fun comprobarCorreo(identidad: UsuarioAutenticado, recargar: Boolean): Resultado<Boolean> =
+        operarConUsuario(identidad, "No se pudo comprobar el correo. Intenta de nuevo.") { usuario ->
+            if (recargar) usuario.reload().await()
+            val actual = synchronized(bloqueo) {
+                if (autenticando || sincronizarSesion().identidad !== identidad) null
+                else firebase.currentUser
+            } ?: throw CancellationException("La sesión cambió.")
+            if (!actual.isEmailVerified) {
+                false
+            } else {
+                val token = actual.getIdToken(recargar).await()
+                val vigente = if (!recargar && token.claims["email_verified"] != true) {
+                    actual.getIdToken(true).await()
+                } else token
+                vigente.claims["email_verified"] == true
+            }
+        }
+
+    private suspend fun <T> operarConUsuario(
+        identidad: UsuarioAutenticado,
+        mensaje: String,
+        accion: suspend (FirebaseUser) -> T,
+    ): Resultado<T> {
+        val usuario = synchronized(bloqueo) {
+            if (autenticando || sincronizarSesion().identidad !== identidad) null else firebase.currentUser
+        } ?: return Resultado.Error(mensaje)
+        return try {
+            val dato = accion(usuario)
+            currentCoroutineContext().ensureActive()
+            synchronized(bloqueo) {
+                if (!autenticando && sincronizarSesion().identidad === identidad) Resultado.Exito(dato)
+                else Resultado.Error(mensaje)
+            }
+        } catch (cancelada: CancellationException) {
+            throw cancelada
+        } catch (_: Exception) {
+            Resultado.Error(mensaje)
+        }
+    }
+
     override suspend fun cerrarSesion(): Resultado<Unit> = synchronized(bloqueo) {
         generacion++
         sesiones.value = SesionSdk(generacion, null)
@@ -103,10 +148,12 @@ class FirebaseAuthRepository(
         }
 
         return try {
-            val token = usuario.getIdToken(false).await().token
+            val credencial = usuario.getIdToken(false).await()
+            val token = credencial.token
             currentCoroutineContext().ensureActive()
             synchronized(bloqueo) {
-                if (!autenticando && sincronizarSesion() === sesion && !token.isNullOrBlank()) {
+                if (!autenticando && sincronizarSesion() === sesion &&
+                    credencial.claims["email_verified"] == true && !token.isNullOrBlank()) {
                     Resultado.Exito(token)
                 } else {
                     Resultado.Error(TOKEN_NO_DISPONIBLE)

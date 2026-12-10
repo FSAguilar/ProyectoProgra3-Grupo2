@@ -17,6 +17,9 @@ import com.upb.vamospues.data.remote.vamospues.participaciones.ParticipacionComa
 import com.upb.vamospues.data.remote.vamospues.participaciones.ParticipacionesRemoteDataSource
 import com.upb.vamospues.model.DetalleLobbyRemoto
 import com.upb.vamospues.model.Usuario
+import com.upb.vamospues.model.UsuarioAutenticado
+import com.upb.vamospues.data.remote.RetrofitClient
+import com.upb.vamospues.data.auth.NotificadorAccesoRestringido
 import com.upb.vamospues.model.enums.EstadoCuenta
 import com.upb.vamospues.model.enums.RolUsuario
 import com.upb.vamospues.util.Resultado
@@ -45,16 +48,18 @@ class RemoteLobbyRepository(
     private val participaciones: ParticipacionComandosRemotos,
     private val detalle: DetalleLobbyEnsamblador,
     private val autenticado: Boolean = false,
+    private val identidadAutenticada: suspend (Usuario) -> UsuarioAutenticado? = { null },
 ) : LobbiesRepository {
     private val revision = MutableStateFlow(0L)
 
-    override fun observarCategorias() = refrescar {
-        (if (autenticado) lecturas.listarCategorias(identidad.obtenerUsuarioActual()?.aIdentidad())
-        else lecturas.listarCategorias()).aResultadoLectura("cargar las categorías")
+    override fun observarCategorias() = if (autenticado) refrescarPorActor { actor ->
+        lecturas.listarCategorias(actor?.let { identidadAutenticada(it) }).aResultadoLectura("cargar las categorías")
+    } else refrescar {
+        lecturas.listarCategorias().aResultadoLectura("cargar las categorías")
     }
 
     override fun observarPublicosActivos() = if (autenticado) refrescarPorActor { actor ->
-        lecturas.listarPublicosActivos(actor?.aIdentidad()).aResultadoLectura("cargar los lobbies")
+        lecturas.listarPublicosActivos(actor?.let { identidadAutenticada(it) }).aResultadoLectura("cargar los lobbies")
     } else refrescar {
         lecturas.listarPublicosActivos().aResultadoLectura("cargar los lobbies")
     }
@@ -63,7 +68,7 @@ class RemoteLobbyRepository(
         if (actor == null) {
             Resultado.Exito(emptyList())
         } else {
-            val lectura = if (autenticado) lecturas.listarMisLobbies(actor.id, actor.aIdentidad())
+            val lectura = if (autenticado) lecturas.listarMisLobbies(actor.id, identidadAutenticada(actor))
             else lecturas.listarMisLobbies(actor.id)
             when (val resultado = lectura.aResultadoLectura("cargar tus lobbies")) {
                 is Resultado.Error -> resultado
@@ -87,7 +92,7 @@ class RemoteLobbyRepository(
             actor == null -> Resultado.Error(SIN_SESION)
             !puedeRevisar(actor) -> Resultado.Error(SIN_PERMISO_REVISION)
             else -> when (val resultado = protegido {
-                (if (autenticado) moderacion.listarPendientesAutenticado(actor.id, actor.aIdentidad())
+                (if (autenticado) moderacion.listarPendientesAutenticado(actor.id, identidadAutenticada(actor))
                 else moderacion.listarPendientes(actor.id)).aResultadoLectura("cargar los lobbies pendientes")
             }) {
                 is Resultado.Error -> resultado
@@ -99,35 +104,35 @@ class RemoteLobbyRepository(
     }
 
     override suspend fun crearLobby(solicitud: SolicitudCrearLobby) =
-        escribir("crear el lobby") { actor -> if (autenticado) lobbies.crearLobbyAutenticado(actor.id, solicitud, actor.aIdentidad()) else lobbies.crearLobby(actor.id, solicitud) }
+        escribir("crear el lobby") { actor -> if (autenticado) lobbies.crearLobbyAutenticado(actor.id, solicitud, identidadAutenticada(actor)) else lobbies.crearLobby(actor.id, solicitud) }
 
     override suspend fun actualizarLobby(lobbyId: String, solicitud: SolicitudCrearLobby) =
-        escribir("actualizar el lobby") { actor -> if (autenticado) lobbies.actualizarLobbyAutenticado(lobbyId, actor.id, solicitud, actor.aIdentidad()) else lobbies.actualizarLobby(lobbyId, actor.id, solicitud) }
+        escribir("actualizar el lobby") { actor -> if (autenticado) lobbies.actualizarLobbyAutenticado(lobbyId, actor.id, solicitud, identidadAutenticada(actor)) else lobbies.actualizarLobby(lobbyId, actor.id, solicitud) }
 
     override suspend fun eliminarLobby(lobbyId: String) =
-        escribir("eliminar el lobby") { actor -> if (autenticado) lobbies.eliminarLobbyAutenticado(lobbyId, actor.id, actor.aIdentidad()) else lobbies.eliminarLobby(lobbyId, actor.id) }
+        escribir("eliminar el lobby") { actor -> if (autenticado) lobbies.eliminarLobbyAutenticado(lobbyId, actor.id, identidadAutenticada(actor)) else lobbies.eliminarLobby(lobbyId, actor.id) }
 
     override suspend fun revisarLobby(lobbyId: String, aprobar: Boolean) =
         escribir("revisar el lobby", requiereRevisor = true) { actor ->
-            if (autenticado) moderacion.revisarLobbyAutenticado(lobbyId, actor.id, aprobar, actor.aIdentidad())
+            if (autenticado) moderacion.revisarLobbyAutenticado(lobbyId, actor.id, aprobar, identidadAutenticada(actor))
             else moderacion.revisarLobby(lobbyId, actor.id, aprobar)
         }
 
     override suspend fun participar(lobbyId: String, codigoInvitacion: String?) =
         escribir("registrar tu participación", { it.estado }) { actor ->
-            if (autenticado) participaciones.participarAutenticado(lobbyId, actor.id, codigoInvitacion, actor.aIdentidad())
+            if (autenticado) participaciones.participarAutenticado(lobbyId, actor.id, codigoInvitacion, identidadAutenticada(actor))
             else participaciones.participar(lobbyId, actor.id, codigoInvitacion)
         }
 
     override suspend fun cancelarParticipacion(lobbyId: String) =
         escribir("cancelar tu participación", { it.estado }) { actor ->
-            if (autenticado) participaciones.cancelarParticipacionAutenticado(lobbyId, actor.id, actor.aIdentidad())
+            if (autenticado) participaciones.cancelarParticipacionAutenticado(lobbyId, actor.id, identidadAutenticada(actor))
             else participaciones.cancelarParticipacion(lobbyId, actor.id)
         }
 
     override suspend fun resolverSolicitud(lobbyId: String, participanteId: String, aprobar: Boolean) =
         escribir("resolver la solicitud", { it.estado }) { actor ->
-            if (autenticado) participaciones.resolverSolicitudAutenticado(lobbyId, actor.id, participanteId, aprobar, actor.aIdentidad())
+            if (autenticado) participaciones.resolverSolicitudAutenticado(lobbyId, actor.id, participanteId, aprobar, identidadAutenticada(actor))
             else participaciones.resolverSolicitud(lobbyId, actor.id, participanteId, aprobar)
         }
 
@@ -137,7 +142,7 @@ class RemoteLobbyRepository(
 
     private suspend fun consultarDetalle(lobbyId: String, actor: Usuario): Resultado<DetalleLobbyRemoto?> =
         protegido {
-            val remoto = if (autenticado) detalle.ensamblarDetalle(lobbyId, actor.id, actor.aIdentidad())
+            val remoto = if (autenticado) detalle.ensamblarDetalle(lobbyId, actor.id, identidadAutenticada(actor))
             else detalle.ensamblarDetalle(lobbyId, actor.id)
             when (val resultado = remoto.aResultadoDetalle()) {
                 is Resultado.Error -> resultado
@@ -200,21 +205,23 @@ class RemoteLobbyRepository(
     companion object {
         fun crear(
             identidad: IdentidadLocal,
-            proveedorToken: com.upb.vamospues.data.auth.ProveedorIdToken? = null,
+            proveedorToken: com.upb.vamospues.data.auth.ProveedorIdToken,
+            identidadAutenticada: suspend (Usuario) -> UsuarioAutenticado?,
+            notificador: NotificadorAccesoRestringido,
         ): RemoteLobbyRepository {
-            val lecturas = LobbyLecturasRemotas.crear(proveedorToken)
-            val participaciones = ParticipacionComandosRemotos(ParticipacionesRemoteDataSource.crear(proveedorToken))
+            val retrofit = RetrofitClient.crearVamosPuesAutenticado(notificador)
+            val lecturas = LobbyLecturasRemotas.crear(proveedorToken, retrofit)
+            val participaciones = ParticipacionComandosRemotos(ParticipacionesRemoteDataSource.crear(proveedorToken, retrofit))
             return RemoteLobbyRepository(
                 identidad = identidad,
                 lecturas = lecturas,
-                lobbies = RemoteLobbyComandos(LobbiesWriteRemoteDataSource.crear(proveedorToken)),
-                moderacion = RemoteModeracionComandos(ModeracionRemoteDataSource.crear(proveedorToken)),
+                lobbies = RemoteLobbyComandos(LobbiesWriteRemoteDataSource.crear(proveedorToken, retrofit)),
+                moderacion = RemoteModeracionComandos(ModeracionRemoteDataSource.crear(proveedorToken, retrofit)),
                 participaciones = participaciones,
                 detalle = DetalleLobbyEnsamblador(lecturas, participaciones),
-                autenticado = proveedorToken != null,
+                autenticado = true,
+                identidadAutenticada = identidadAutenticada,
             )
         }
     }
 }
-
-private fun Usuario.aIdentidad() = com.upb.vamospues.model.UsuarioAutenticado(uid = id, email = email)

@@ -5,7 +5,8 @@ import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.upb.vamospues.data.lobbies.AutoridadModeracionPorRol
+import com.upb.vamospues.data.lobbies.AutoridadModeracionLocal
+import com.upb.vamospues.model.Usuario
 import com.upb.vamospues.data.local.lobby.IdentidadLocalDao
 import com.upb.vamospues.data.lobbies.SolicitudCrearLobby
 import com.upb.vamospues.data.local.VamosPuesDatabase
@@ -65,7 +66,9 @@ class LobbyRepositoryTest {
         repository = LobbyRepository(
             database = db,
             identidadLocal = identidad,
-            autoridadModeracion = AutoridadModeracionPorRol(setOf("admin")),
+            autoridadModeracion = object : AutoridadModeracionLocal {
+                override fun puedeRevisar(usuario: Usuario) = usuario.id == "admin"
+            },
             clock = relojFijo,
             ioDispatcher = Dispatchers.IO,
         )

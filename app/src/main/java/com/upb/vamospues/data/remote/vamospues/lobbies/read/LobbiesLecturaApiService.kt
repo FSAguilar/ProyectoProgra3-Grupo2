@@ -25,6 +25,12 @@ interface LobbiesLecturaApiService {
     @GET("functions/get-lobbies-detalle")
     suspend fun listarDetalleAdministrativo(): Response<ApiEnvelope<List<LobbyAdministrativoDto?>>>
 
+    @POST("functions/vp2-get-lobbies-categoria")
+    suspend fun listarPorCategoriaAutenticado(@Body solicitud: SolicitudAutenticada<Map<String, String>>): Response<ApiEnvelope<List<LobbyCategoriaDto?>>>
+
+    @POST("functions/vp2-get-lobbies-detalle")
+    suspend fun listarDetalleAdministrativoAutenticado(@Body solicitud: SolicitudAutenticada<Map<String, String>>): Response<ApiEnvelope<List<LobbyAdministrativoDto?>>>
+
     @GET("functions/get-lobbies-publicos-activos")
     suspend fun listarPublicosActivosLegacy(): Response<ApiEnvelope<List<LobbyPublicoDto?>>>
 

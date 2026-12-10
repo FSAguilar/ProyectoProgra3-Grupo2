@@ -23,7 +23,7 @@ class RemoteLobbyComandos(
         organizadorId: String,
         solicitud: SolicitudCrearLobby,
         identidad: UsuarioAutenticado?,
-    ): ApiCallResult<String> = dataSource.crearLobby(solicitud.aCrearDto(organizadorId), identidad)
+    ): ApiCallResult<String> = dataSource.crearLobby(solicitud.aCrearDto(), identidad)
         .validarYMapear(201, "CREATED") { creado ->
             requireNotNull(creado.id).also { require(it.isNotBlank()) }
         }

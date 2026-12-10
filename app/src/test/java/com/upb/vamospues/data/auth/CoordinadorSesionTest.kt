@@ -232,11 +232,44 @@ class CoordinadorSesionTest {
         }
     }
 
+    @Test
+    fun verificacionBloqueaElPerfilHastaObtenerLaCredencialYConservaLaIdentidadOriginal() = runTest {
+        val auth = AuthFake().apply { verificado = false }
+        var consultas = 0
+        val senales = MutableSharedFlow<Unit>()
+        val sesion = CoordinadorSesion(auth, PerfilFake(consultar = {
+            consultas++
+            assertTrue(it === identidad)
+            Resultado.Exito(perfil)
+        }), backgroundScope, senales)
+        auth.emitir(identidad)
+        runCurrent()
+        assertEquals(EstadoSesion.VerificacionPendiente(identidad), sesion.estadoSesion.value)
+        assertEquals(0, consultas)
+        assertNull(sesion.obtenerUsuarioActual())
+
+        assertTrue(sesion.reintentar() is Resultado.Error)
+        assertEquals(0, consultas)
+        auth.verificado = true
+        assertEquals(Resultado.Exito(Unit), sesion.reintentar())
+        assertEquals(2, auth.recargas)
+        val actor = requireNotNull(sesion.obtenerUsuarioActual())
+        assertTrue(sesion.identidadPara(actor) === identidad)
+        senales.emit(Unit)
+        runCurrent()
+        assertEquals(2, consultas)
+        assertTrue(sesion.obtenerUsuarioActual() === actor)
+        assertEquals(Resultado.Exito(Unit), sesion.cerrarSesion())
+        assertNull(sesion.identidadPara(actor))
+    }
+
     private class AuthFake : AuthRepository {
         private val eventos = MutableSharedFlow<UsuarioAutenticado?>(replay = 1, extraBufferCapacity = 4)
         private var actual: UsuarioAutenticado? = null
         var alSalir: suspend () -> Unit = {}
         var alRegistrar: suspend () -> Unit = {}
+        var verificado = true
+        var recargas = 0
         var registros = 0
             private set
 
@@ -257,6 +290,12 @@ class CoordinadorSesionTest {
         }
 
         override suspend fun recuperarContrasena(email: String): Resultado<Unit> = Resultado.Exito(Unit)
+        override suspend fun enviarVerificacion(identidad: UsuarioAutenticado): Resultado<Unit> = Resultado.Exito(Unit)
+
+        override suspend fun comprobarCorreo(identidad: UsuarioAutenticado, recargar: Boolean): Resultado<Boolean> {
+            if (recargar) recargas++
+            return Resultado.Exito(verificado)
+        }
 
         override suspend fun cerrarSesion(): Resultado<Unit> {
             alSalir()

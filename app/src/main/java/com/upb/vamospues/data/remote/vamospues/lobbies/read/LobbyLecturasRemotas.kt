@@ -75,9 +75,12 @@ class LobbyLecturasRemotas(
         }
 
     companion object {
-        fun crear(proveedorToken: com.upb.vamospues.data.auth.ProveedorIdToken? = null) = LobbyLecturasRemotas(
-            CategoriasRemoteDataSource.crear(proveedorToken),
-            LobbiesLecturaRemoteDataSource.crear(proveedorToken),
+        fun crear(
+            proveedorToken: com.upb.vamospues.data.auth.ProveedorIdToken? = null,
+            retrofit: retrofit2.Retrofit = com.upb.vamospues.data.remote.RetrofitClient.crearVamosPuesSinAuth(),
+        ) = LobbyLecturasRemotas(
+            CategoriasRemoteDataSource.crear(proveedorToken, retrofit),
+            LobbiesLecturaRemoteDataSource.crear(proveedorToken, retrofit),
         )
     }
 }

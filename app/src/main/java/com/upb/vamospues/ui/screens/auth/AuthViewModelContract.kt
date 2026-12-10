@@ -9,6 +9,7 @@ data class AuthFormularioUiState(
     val nombre: String = "",
     val enviando: Boolean = false,
     val error: String? = null,
+    val aviso: String? = null,
 )
 
 sealed interface EventoAuth {
@@ -27,5 +28,6 @@ interface AuthViewModelContract {
     fun recuperarContrasena()
     fun completarPerfil()
     fun reintentar()
+    fun reenviarVerificacion() {}
     fun cerrarSesion()
 }

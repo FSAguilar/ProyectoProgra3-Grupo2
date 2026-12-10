@@ -34,4 +34,14 @@ interface CategoriasApiService {
 
     @POST("functions/vp2-get-categoria")
     suspend fun obtenerAutenticado(@Body solicitud: SolicitudAutenticada<Map<String, String>>): Response<ApiEnvelope<CategoriaDto>>
+    @POST("functions/vp2-crear-categoria")
+    suspend fun crearAutenticado(@Body solicitud: SolicitudAutenticada<CrearCategoriaDto>): Response<ApiEnvelope<CategoriaDto>>
+
+    @POST("functions/vp2-actualizar-categoria")
+    suspend fun actualizarAutenticado(@Body solicitud: SolicitudAutenticada<ActualizarCategoriaDatosDto>): Response<ApiEnvelope<CategoriaDto>>
+
+    @POST("functions/vp2-eliminar-categoria")
+    suspend fun eliminarAutenticado(@Body solicitud: SolicitudAutenticada<Map<String, String>>): Response<ApiEnvelope<CategoriaDto>>
 }
+
+data class ActualizarCategoriaDatosDto(val id: String, val nombre: String, val requiereVerificacionEdad: Int)

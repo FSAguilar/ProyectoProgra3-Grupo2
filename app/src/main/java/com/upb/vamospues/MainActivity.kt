@@ -17,6 +17,11 @@ private const val DuracionSplashMs = 700L
 private const val DuracionSalidaSplashMs = 250L
 
 class MainActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        if (!Config.MODO_DEMO) com.upb.vamospues.data.VamosPuesDependencias.obtener(applicationContext).actualizarSesion()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)

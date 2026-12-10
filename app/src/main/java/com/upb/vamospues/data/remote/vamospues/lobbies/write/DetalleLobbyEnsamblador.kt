@@ -56,7 +56,9 @@ class DetalleLobbyEnsamblador(
         }
 
         val participantes = when (
-            val resultadoPart = participacionComandos.listarParticipaciones(lobbyId, usuarioId)
+            val resultadoPart = (participacionComandos as? com.upb.vamospues.data.remote.vamospues.participaciones.ParticipacionComandosRemotos)
+                ?.listarParticipacionesAutenticado(lobbyId, usuarioId, identidad)
+                ?: participacionComandos.listarParticipaciones(lobbyId, usuarioId)
         ) {
             is ApiCallResult.Success -> resultadoPart.data.payload
             is ApiCallResult.Failure -> null

@@ -1,6 +1,9 @@
 package com.upb.vamospues.data
 
 import android.content.Context
+import com.upb.vamospues.Config
+import com.upb.vamospues.data.auth.NotificadorAccesoRestringido
+import kotlinx.coroutines.flow.MutableSharedFlow
 import androidx.lifecycle.ViewModelProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.upb.vamospues.data.auth.AuthViewModelFactory
@@ -17,14 +20,18 @@ import com.upb.vamospues.data.remote.calendar.CalendarRemoteDataSource
 import com.upb.vamospues.data.local.weather.WeatherDatabase
 import com.upb.vamospues.data.remote.qr.QrRemoteDataSource
 import com.upb.vamospues.data.remote.weather.WeatherRemoteDataSource
-import com.upb.vamospues.data.remote.vamospues.usuarios.UsuariosRemoteDataSource
 import com.upb.vamospues.data.local.location.LocationDatabase
 import com.upb.vamospues.data.remote.location.LocationRemoteDataSource
 import java.io.File
 
 /** Contenedor de la sesión remota y las cachés independientes de la aplicación. */
 class VamosPuesDependencias private constructor(appContext: Context) {
-    private val sesionRemota by lazy { IdentidadPruebaRemota(UsuariosRemoteDataSource.crear()) }
+    private val refrescarSesion = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    fun actualizarSesion() {
+        refrescarSesion.tryEmit(Unit)
+    }
+
     private val alcanceSesion = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val authRepository: FirebaseAuthRepository by lazy { FirebaseAuthRepository(FirebaseAuth.getInstance()) }
     val sesionRepository: CoordinadorSesion by lazy {
@@ -32,14 +39,29 @@ class VamosPuesDependencias private constructor(appContext: Context) {
             auth = authRepository,
             perfiles = PerfilRemotoRetrofit.crear(authRepository),
             alcance = alcanceSesion,
+            solicitudesActualizacion = refrescarSesion,
         )
     }
     val authViewModelFactory: ViewModelProvider.Factory by lazy {
         AuthViewModelFactory(authRepository, sesionRepository)
     }
-    val identidadLocal: IdentidadLocal get() = sesionRepository
-    val identidadesDePrueba: SelectorIdentidadPrueba get() = sesionRemota
-    val lobbyRepository: LobbiesRepository by lazy { RemoteLobbyRepository.crear(sesionRepository, authRepository) }
+    private val demoRepository by lazy {
+        val database = com.upb.vamospues.data.local.VamosPuesDatabase.obtenerInstancia(appContext)
+        val identidad = object : IdentidadLocal {
+            override fun observarUsuarioActual() = kotlinx.coroutines.flow.flowOf(FakeData.usuarioActual)
+            override suspend fun obtenerUsuarioActual() = FakeData.usuarioActual
+        }
+        identidad to LobbyRepository(database, identidad)
+    }
+    val identidadLocal: IdentidadLocal get() = if (Config.MODO_DEMO) demoRepository.first else sesionRepository
+    val lobbyRepository: LobbiesRepository by lazy {
+        if (Config.MODO_DEMO) demoRepository.second else RemoteLobbyRepository.crear(
+            sesionRepository,
+            authRepository,
+            sesionRepository::identidadPara,
+            NotificadorAccesoRestringido(::actualizarSesion),
+        )
+    }
 
     val qrRepository: QrRepository = QrRepository(
         remoteDataSource = QrRemoteDataSource.crear(),

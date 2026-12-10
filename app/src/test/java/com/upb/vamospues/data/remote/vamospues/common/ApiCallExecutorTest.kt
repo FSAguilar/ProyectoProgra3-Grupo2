@@ -1,5 +1,6 @@
 package com.upb.vamospues.data.remote.vamospues.common
 
+import com.upb.vamospues.data.auth.NotificadorAccesoRestringido
 import com.upb.vamospues.data.remote.RetrofitClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
@@ -14,6 +15,7 @@ import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import retrofit2.Response
+import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Url
@@ -21,6 +23,35 @@ import retrofit2.http.Url
 class ApiCallExecutorTest {
     @get:Rule
     val server = MockWebServer()
+
+    private interface ServicioVp2 {
+        @POST("functions/vp2-get-lobby")
+        suspend fun detalle(@Body cuerpo: SolicitudAutenticada<Map<String, String>>): Response<ApiEnvelope<Payload>>
+
+        @GET("functions/get-lobby")
+        suspend fun legacy(): Response<ApiEnvelope<Payload>>
+    }
+
+    @Test
+    fun clienteRealBloqueaLegacyYNotificaUn403SinEnviarBearer() = runBlocking {
+        var notificaciones = 0
+        val autenticado = RetrofitClient.crearVamosPuesAutenticado(
+            NotificadorAccesoRestringido { notificaciones++ },
+            server.url("/v2/"),
+        ).create(ServicioVp2::class.java)
+
+        assertTrue(ApiCallExecutor.execute { autenticado.legacy() } is ApiCallResult.Failure)
+        assertEquals(0, server.requestCount)
+        server.enqueue(json(403, """{"data":{"success":false,"code":"FORBIDDEN","message":"Denegado","payload":null}}"""))
+        val cuerpo = SolicitudAutenticada("token-ficticio", mapOf("id" to "lobby"))
+        val denegado = ApiCallExecutor.execute { autenticado.detalle(cuerpo) } as ApiCallResult.Failure
+        assertEquals(403, denegado.httpStatus)
+        assertEquals(1, notificaciones)
+        val solicitud = server.takeRequest()
+        assertEquals("/v2/functions/vp2-get-lobby", solicitud.path)
+        assertNull(solicitud.getHeader("Authorization"))
+        assertTrue(solicitud.body.readUtf8().contains("\"firebaseToken\":\"token-ficticio\""))
+    }
 
     private val service by lazy { service { "token-ficticio" } }
 

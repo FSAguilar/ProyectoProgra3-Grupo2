@@ -36,6 +36,13 @@ class LobbiesWriteRemoteDataSource(
             tipoAcceso = datos.tipoAcceso,
             visibilidad = datos.visibilidad,
             nivel = datos.nivel,
+            fechaHora = datos.fechaHora,
+            zonaId = datos.zonaId,
+            latitud = datos.latitud,
+            longitud = datos.longitud,
+            nombreLugar = datos.nombreLugar,
+            direccion = datos.direccion.orEmpty(),
+            referencia = datos.referencia.orEmpty(),
         )
         return ApiCallExecutor.execute { service.actualizarLobby(SolicitudAutenticada(token, params)) }
     }
@@ -49,7 +56,8 @@ class LobbiesWriteRemoteDataSource(
     }
 
     private suspend fun obtenerToken(identidad: UsuarioAutenticado?): String? {
-        if (proveedorToken == null || identidad == null) return ""
+        if (proveedorToken == null) return ""
+        if (identidad == null) return null
         return when (val res = proveedorToken.obtenerIdToken(identidad)) {
             is Resultado.Exito -> res.datos
             is Resultado.Error -> null
@@ -57,9 +65,12 @@ class LobbiesWriteRemoteDataSource(
     }
 
     companion object {
-        fun crear(proveedorToken: ProveedorIdToken? = null): LobbiesWriteRemoteDataSource =
+        fun crear(
+            proveedorToken: ProveedorIdToken? = null,
+            retrofit: retrofit2.Retrofit = RetrofitClient.crearVamosPuesSinAuth(),
+        ): LobbiesWriteRemoteDataSource =
             LobbiesWriteRemoteDataSource(
-                RetrofitClient.crearVamosPuesSinAuth().create(LobbiesWriteApiService::class.java),
+                retrofit.create(LobbiesWriteApiService::class.java),
                 proveedorToken,
             )
     }

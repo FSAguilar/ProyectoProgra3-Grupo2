@@ -11,8 +11,8 @@ VamosPues es una aplicación Android para encontrar y organizar encuentros grupa
 - **Explorar** muestra lobbies públicos activos y permite filtrarlos por categoría. Las opciones de 2, 5 y 10 km requieren un origen válido para aplicar el filtro.
 - **Crear lobby** usa el catálogo remoto y publica el encuentro con fecha, hora, lugar, privacidad, tipo de acceso y cupo.
 - **Detalle** muestra el estado, las personas inscritas y los cupos disponibles. Admite inscripción directa, solicitud con aprobación, cancelación y resolución de solicitudes por el organizador. Se puede usar un código de invitación privada desde Perfil.
-- **Mis lobbies** separa los encuentros creados de las participaciones de la identidad seleccionada. Los registros se conservan entre sesiones.
-- **Identidades remotas de prueba** permiten elegir un perfil provisionado. En DEBUG, un revisor seleccionado explícitamente puede aprobar o rechazar publicaciones pendientes.
+- **Mis lobbies** separa los encuentros creados de las participaciones de la cuenta activa. Los registros se conservan entre sesiones.
+- **Firebase Authentication** gestiona el acceso con correo verificado. Las cuentas activas con rol de revisor o administrador pueden aprobar o rechazar publicaciones pendientes.
 - **Ubicación** ofrece búsqueda, autocompletado y selección de lugares en Crear lobby, además de mapas estáticos. Detalle ofrece «Cómo llegar» para destinos públicos mediante una aplicación de mapas compatible.
 - **Feriados y pronósticos** muestran avisos para la fecha elegida al crear y un pronóstico para la hora del encuentro público en Detalle, cuando hay datos disponibles.
 - **Check-in demo** muestra un patrón QR local. En modo normal, la pantalla lee el estado remoto de la participación cuando está disponible.
@@ -133,13 +133,13 @@ app/
    MODO_DEMO=false
    ```
 
-   Mantén ese archivo fuera de Git. Las claves auxiliares de Geoapify y Calendarific se incorporan a `BuildConfig` y se pueden extraer del APK. La credencial de SQLite Cloud se introduce en la actividad DEBUG y vive en memoria.
+   Mantén ese archivo fuera de Git. Las claves auxiliares de Geoapify y Calendarific se incorporan a `BuildConfig` y se pueden extraer del APK.
 4. Compila con `./gradlew assembleDebug` en macOS o Linux, o con `.\gradlew.bat assembleDebug` en Windows. Para instalar y abrir la app desde Android Studio, ejecuta la configuración `app`.
 
 ## Modo normal y modo demo
 
-- **Normal** es el modo predeterminado. Para probar SQLite Cloud, ejecuta `debug` con `MODO_DEMO=false`, abre **VamosPues · Credencial DEBUG** desde el lanzador, activa la credencial autorizada y pulsa **Ir a VamosPues**. En **Perfil**, elige un perfil de prueba ya provisionado. La credencial y la selección viven en memoria del proceso.
-- **Revisión de prueba en DEBUG** se abre en **Perfil → Elegir revisor de prueba → Revisar publicaciones**. SQLite Cloud evalúa las operaciones; la credencial compartida y los perfiles de prueba no proporcionan autenticación individual.
+- **Normal** usa Firebase Authentication y las rutas vp2. Inicia sesión o crea una cuenta, verifica el correo y completa el perfil si la app lo solicita. Para la presentación, las funciones desplegadas manualmente deben estar asociadas a `vamospues_dbbuc.db`.
+- **Revisión** está disponible en Perfil para cuentas activas con rol revisor o administrador.
 - **Demo** se habilita con `MODO_DEMO=true` en `local.properties` y recompilando debug. Usa ejemplos y selectores de variantes para mostrar interacciones simuladas, incluido el QR de demostración. Demo y previews usan datos de ejemplo y no consultan SQLite Cloud.
 
 ## Navegación
@@ -152,8 +152,8 @@ app/
 | `moderacion/{lobbyId}` | Resultado de publicación asociado al ID guardado en modo normal. En demo el argumento selecciona la variante visual. |
 | `detalle/{lobbyId}` | Detalle autorizado desde Explorar, Mis lobbies o el resultado de publicación. El menú incluye Reportar, con envío remoto pendiente y hoja de ejemplo en demo. |
 | `checkin/{lobbyId}` | Estado de asistencia desde Detalle. La generación de QR y los ejemplos de validación solo se usan en demo. |
-| `perfil` | Identidad remota de prueba, historial, invitaciones y acceso a revisión de prueba en debug. |
-| `admin` | Cola de revisión autorizada en debug. Las demás funciones administrativas son de demostración. |
+| `perfil` | Perfil autenticado, historial, invitaciones y salida. |
+| `admin` | Cola para revisores y administradores activos. Las demás funciones administrativas son de demostración. |
 | `chat` | Pantalla provisional en modo normal y conversación de ejemplo en demo. |
 
 ## Pruebas
@@ -173,9 +173,9 @@ Las pruebas unitarias usan JUnit y MockWebServer para simular respuestas HTTP. L
 
 ## Estado actual y trabajo futuro
 
-La integración P-09 mantiene SQLite Cloud como fuente del dominio en DEBUG. El API no devuelve el código de invitación ni el karma del organizador en Detalle. Mis lobbies no incluye ubicación ni check-in propio. El trabajo futuro incluye:
+La aplicación usa Firebase Authentication para la sesión y SQLite Cloud como fuente del dominio. El API no devuelve el código de invitación ni el karma del organizador en Detalle. Mis lobbies no incluye ubicación ni check-in propio. El trabajo futuro incluye:
 
-- Firebase Authentication y Cloud Firestore.
+- Cloud Firestore.
 - Google Maps Compose y Fused Location Provider.
 - Validación real de asistencia mediante QR y GPS.
 - Chat remoto, reportes remotos y moderación mediante IA.

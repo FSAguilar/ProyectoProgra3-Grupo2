@@ -3,6 +3,7 @@ package com.upb.vamospues.ui.screens.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.upb.vamospues.data.auth.AuthRepository
+import com.upb.vamospues.data.auth.EstadoSesion
 import com.upb.vamospues.data.auth.SesionRepository
 import com.upb.vamospues.util.Resultado
 import kotlinx.coroutines.CancellationException
@@ -42,7 +43,12 @@ class AuthViewModel(
     }
 
     override fun registrar(contrasena: String) = conEmailValido { email ->
-        conContrasenaValida(contrasena) { auth.registrar(email, contrasena) }
+        conContrasenaValida(contrasena) {
+            when (val alta = auth.registrar(email, contrasena)) {
+                is Resultado.Error -> alta
+                is Resultado.Exito -> enviarCorreo(alta.datos)
+            }
+        }
     }
 
     override fun recuperarContrasena() = conEmailValido { email ->
@@ -57,12 +63,25 @@ class AuthViewModel(
     override fun completarPerfil() {
         if (envio?.isActive == true) return
         val nombre = formulario.value.nombre.trim()
-        if (nombre.isEmpty()) {
-            mostrarError("Ingresa tu nombre.")
+        if (nombre.length !in 2..80) {
+            mostrarError("El nombre debe tener entre 2 y 80 caracteres.")
             return
         }
         enviar { repositorioSesion.completarPerfil(nombre) }
     }
+
+    override fun reenviarVerificacion() {
+        val pendiente = sesion.value as? EstadoSesion.VerificacionPendiente ?: return
+        enviar { enviarCorreo(pendiente.identidad) }
+    }
+
+    private suspend fun enviarCorreo(identidad: com.upb.vamospues.model.UsuarioAutenticado): Resultado<Unit> =
+        auth.enviarVerificacion(identidad).also {
+            currentCoroutineContext().ensureActive()
+            if (it is Resultado.Exito) {
+                estadoFormulario.update { estado -> estado.copy(aviso = "Correo de verificación enviado.") }
+            }
+        }
 
     override fun reintentar() = enviar { repositorioSesion.reintentar() }
 
@@ -100,7 +119,7 @@ class AuthViewModel(
 
     private fun enviar(operacion: suspend () -> Resultado<*>) {
         if (envio?.isActive == true) return
-        estadoFormulario.update { it.copy(enviando = true, error = null) }
+        estadoFormulario.update { it.copy(enviando = true, error = null, aviso = null) }
         val trabajo = viewModelScope.launch(start = CoroutineStart.LAZY) {
             try {
                 val resultado = operacion()

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.map
 sealed interface EstadoSesion {
     data object Cargando : EstadoSesion
     data object SinSesion : EstadoSesion
+    data class VerificacionPendiente(val identidad: UsuarioAutenticado) : EstadoSesion
     data class RequierePerfil(val identidad: UsuarioAutenticado) : EstadoSesion
     data class Activa(val usuario: Usuario) : EstadoSesion {
         init {

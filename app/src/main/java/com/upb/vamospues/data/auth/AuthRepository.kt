@@ -11,5 +11,8 @@ interface AuthRepository {
     suspend fun iniciarSesion(email: String, contrasena: String): Resultado<UsuarioAutenticado>
     suspend fun registrar(email: String, contrasena: String): Resultado<UsuarioAutenticado>
     suspend fun recuperarContrasena(email: String): Resultado<Unit>
+    suspend fun comprobarCorreo(identidad: UsuarioAutenticado, recargar: Boolean = false): Resultado<Boolean>
+    suspend fun enviarVerificacion(identidad: UsuarioAutenticado): Resultado<Unit>
+
     suspend fun cerrarSesion(): Resultado<Unit>
 }
