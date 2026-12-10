@@ -2,6 +2,7 @@ package com.upb.vamospues.model
 
 import com.upb.vamospues.model.enums.EstadoCuenta
 import com.upb.vamospues.model.enums.NivelHabilidad
+import com.upb.vamospues.model.enums.RolUsuario
 import com.upb.vamospues.model.enums.TipoAcceso
 import com.upb.vamospues.model.enums.Visibilidad
 import java.time.LocalDateTime
@@ -13,6 +14,7 @@ open class Usuario(
     val email: String,
     val reputacionKarma: Int = 0,
     estado: EstadoCuenta = EstadoCuenta.ACTIVA,
+    val rol: RolUsuario = RolUsuario.USUARIO,
 ) : Reportable {
     var estado: EstadoCuenta = estado
         private set
