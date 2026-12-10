@@ -15,7 +15,7 @@ fun LobbyPendienteDto.aDominio(): DetalleLobbyRemoto {
     val banderaEdad = requireNotNull(requiereVerificacionEdad)
     require(banderaEdad in 0..1)
     val resumen = ResumenLobby(
-        id = requireNotNull(id),
+        id = requireNotNull(id).also { require(it.isNotBlank()) },
         titulo = requireNotNull(titulo),
         descripcion = requireNotNull(descripcion),
         fechaHora = fecha,

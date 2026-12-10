@@ -25,6 +25,7 @@ class ModeracionRemoteDataSource(
         aprobar: Boolean,
         identidad: UsuarioAutenticado? = null,
     ): ApiCallResult<LobbyRevisadoDto> {
+        if (id.isBlank()) return ApiCallResult.Failure(ApiFailureKind.INVALID_JSON)
         val token = obtenerToken(identidad) ?: return ApiCallResult.Failure(ApiFailureKind.ACCESS_UNAVAILABLE)
         return ApiCallExecutor.execute {
             service.revisarLobby(SolicitudAutenticada(token, RevisarLobbyDatosDto(id, aprobar)))
