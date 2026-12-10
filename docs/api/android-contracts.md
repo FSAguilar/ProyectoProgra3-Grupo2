@@ -32,6 +32,10 @@ B es propietario de los archivos de servicio, DTOs y mappers de sus lecturas, in
 
 ## Firmas de componentes
 
+### Rutas backend `vp2-*`
+
+Todas usan `POST /v2/functions/{nombre}` con `{firebaseToken, datos}`. Las operaciones no aceptan actor, rol ni karma del cliente. La identidad se obtiene del ID token verificado. Lecturas de perfil devuelven el email solo en el perfil propio; las lecturas públicas de lobby/categoría deben conservar proyecciones sin información privada. Categorías de escritura requieren ADMINISTRADOR; cola y revisión requieren REVISOR o ADMINISTRADOR; el resto requiere cuenta ACTIVA y valida propiedad en servidor. Las funciones generadas se enumeran en `backend/sqlitecloud/edge-functions/_shared/vp2-auth.js`.
+
 Las cuatro interfaces están en `com.upb.vamospues.data.lobbies`. Devuelven `ApiCallResult<T>` para conservar HTTP, código y mensaje. El parámetro `usuarioId` identifica al actor de prueba de la operación, salvo en los endpoints de participación donde el propio actor también es el usuario de la participación. El servidor decide la visibilidad y las transiciones.
 
 ~~~kotlin
