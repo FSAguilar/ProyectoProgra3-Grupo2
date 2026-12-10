@@ -1,6 +1,15 @@
 package com.upb.vamospues.data
 
 import android.content.Context
+import androidx.lifecycle.ViewModelProvider
+import com.google.firebase.auth.FirebaseAuth
+import com.upb.vamospues.data.auth.AuthViewModelFactory
+import com.upb.vamospues.data.auth.CoordinadorSesion
+import com.upb.vamospues.data.auth.FirebaseAuthRepository
+import com.upb.vamospues.data.remote.vamospues.usuarios.PerfilRemotoRetrofit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import com.upb.vamospues.data.lobbies.IdentidadLocal
 import com.upb.vamospues.data.lobbies.LobbiesRepository
 import com.upb.vamospues.data.local.calendar.CalendarDatabase
@@ -16,9 +25,21 @@ import java.io.File
 /** Contenedor de la sesión remota y las cachés independientes de la aplicación. */
 class VamosPuesDependencias private constructor(appContext: Context) {
     private val sesionRemota by lazy { IdentidadPruebaRemota(UsuariosRemoteDataSource.crear()) }
-    val identidadLocal: IdentidadLocal get() = sesionRemota
+    private val alcanceSesion = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    val authRepository: FirebaseAuthRepository by lazy { FirebaseAuthRepository(FirebaseAuth.getInstance()) }
+    val sesionRepository: CoordinadorSesion by lazy {
+        CoordinadorSesion(
+            auth = authRepository,
+            perfiles = PerfilRemotoRetrofit.crear(authRepository),
+            alcance = alcanceSesion,
+        )
+    }
+    val authViewModelFactory: ViewModelProvider.Factory by lazy {
+        AuthViewModelFactory(authRepository, sesionRepository)
+    }
+    val identidadLocal: IdentidadLocal get() = sesionRepository
     val identidadesDePrueba: SelectorIdentidadPrueba get() = sesionRemota
-    val lobbyRepository: LobbiesRepository by lazy { RemoteLobbyRepository.crear(sesionRemota) }
+    val lobbyRepository: LobbiesRepository by lazy { RemoteLobbyRepository.crear(sesionRepository, authRepository) }
 
     val qrRepository: QrRepository = QrRepository(
         remoteDataSource = QrRemoteDataSource.crear(),

@@ -1,29 +1,66 @@
 package com.upb.vamospues.data.remote.vamospues.lobbies.write
 
+import com.upb.vamospues.data.auth.ProveedorIdToken
 import com.upb.vamospues.data.remote.RetrofitClient
 import com.upb.vamospues.data.remote.vamospues.common.ApiCallExecutor
 import com.upb.vamospues.data.remote.vamospues.common.ApiCallResult
+import com.upb.vamospues.data.remote.vamospues.common.ApiFailureKind
+import com.upb.vamospues.data.remote.vamospues.common.SolicitudAutenticada
+import com.upb.vamospues.model.UsuarioAutenticado
+import com.upb.vamospues.util.Resultado
 
-class LobbiesWriteRemoteDataSource(private val service: LobbiesWriteApiService) {
-    suspend fun crearLobby(datos: CrearLobbyDto): ApiCallResult<LobbyCreadoDto> =
-        ApiCallExecutor.execute { service.crearLobby(datos) }
+class LobbiesWriteRemoteDataSource(
+    private val service: LobbiesWriteApiService,
+    private val proveedorToken: ProveedorIdToken? = null,
+) {
+    suspend fun crearLobby(
+        datos: CrearLobbyDto,
+        identidad: UsuarioAutenticado? = null,
+    ): ApiCallResult<LobbyCreadoDto> {
+        val token = obtenerToken(identidad) ?: return ApiCallResult.Failure(ApiFailureKind.ACCESS_UNAVAILABLE)
+        return ApiCallExecutor.execute { service.crearLobby(SolicitudAutenticada(token, datos)) }
+    }
 
     suspend fun actualizarLobby(
         id: String,
-        usuarioId: String,
         datos: ActualizarLobbyDto,
-    ): ApiCallResult<LobbyActualizadoDto> =
-        ApiCallExecutor.execute { service.actualizarLobby(id, usuarioId, datos) }
+        identidad: UsuarioAutenticado? = null,
+    ): ApiCallResult<LobbyActualizadoDto> {
+        val token = obtenerToken(identidad) ?: return ApiCallResult.Failure(ApiFailureKind.ACCESS_UNAVAILABLE)
+        val params = ActualizarLobbyParamsDto(
+            id = id,
+            titulo = datos.titulo,
+            descripcion = datos.descripcion,
+            categoriaId = datos.categoriaId,
+            cupoMaximo = datos.cupoMaximo,
+            tipoAcceso = datos.tipoAcceso,
+            visibilidad = datos.visibilidad,
+            nivel = datos.nivel,
+        )
+        return ApiCallExecutor.execute { service.actualizarLobby(SolicitudAutenticada(token, params)) }
+    }
 
     suspend fun eliminarLobby(
         id: String,
-        usuarioId: String,
-    ): ApiCallResult<LobbyEliminadoDto> =
-        ApiCallExecutor.execute { service.eliminarLobby(id, usuarioId) }
+        identidad: UsuarioAutenticado? = null,
+    ): ApiCallResult<LobbyEliminadoDto> {
+        val token = obtenerToken(identidad) ?: return ApiCallResult.Failure(ApiFailureKind.ACCESS_UNAVAILABLE)
+        return ApiCallExecutor.execute { service.eliminarLobby(SolicitudAutenticada(token, EliminarLobbyDatosDto(id))) }
+    }
+
+    private suspend fun obtenerToken(identidad: UsuarioAutenticado?): String? {
+        if (proveedorToken == null || identidad == null) return ""
+        return when (val res = proveedorToken.obtenerIdToken(identidad)) {
+            is Resultado.Exito -> res.datos
+            is Resultado.Error -> null
+        }
+    }
 
     companion object {
-        fun crear(): LobbiesWriteRemoteDataSource = LobbiesWriteRemoteDataSource(
-            RetrofitClient.crearVamosPues().create(LobbiesWriteApiService::class.java),
-        )
+        fun crear(proveedorToken: ProveedorIdToken? = null): LobbiesWriteRemoteDataSource =
+            LobbiesWriteRemoteDataSource(
+                RetrofitClient.crearVamosPuesSinAuth().create(LobbiesWriteApiService::class.java),
+                proveedorToken,
+            )
     }
 }

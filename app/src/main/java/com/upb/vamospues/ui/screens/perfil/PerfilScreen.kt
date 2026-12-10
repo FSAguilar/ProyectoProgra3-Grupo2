@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -77,6 +79,8 @@ fun PerfilScreen(
     onVolver: (() -> Unit)? = null,
     mostrarMedallasDemo: Boolean = true,
     gestionLocal: (@Composable () -> Unit)? = null,
+    onCerrarSesion: (() -> Unit)? = null,
+    textoAdmin: String = "Panel de administración",
 ) {
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val accionVolver: () -> Unit = onVolver ?: { backDispatcher?.onBackPressed() }
@@ -87,13 +91,22 @@ fun PerfilScreen(
             ExpressiveHeader(
                 titulo = "Mi perfil",
                 onVolver = accionVolver,
+                actions = {
+                    // Disponible en cualquier estado (contenido, cargando o error).
+                    if (onCerrarSesion != null) {
+                        IconButton(onClick = onCerrarSesion) {
+                            Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = "Cerrar sesión")
+                        }
+                    }
+                },
             )
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (state) {
-                    is PerfilUiState.Contenido -> ContenidoPerfil(state, onAdmin, mostrarMedallasDemo, gestionLocal)
+                    is PerfilUiState.Contenido ->
+                        ContenidoPerfil(state, onAdmin, textoAdmin, mostrarMedallasDemo, gestionLocal)
                     PerfilUiState.Cargando -> PerfilCargando()
                     PerfilUiState.Error -> PerfilError(onReintentar)
                 }
@@ -107,6 +120,7 @@ fun PerfilScreen(
 private fun ContenidoPerfil(
     state: PerfilUiState.Contenido,
     onAdmin: (() -> Unit)?,
+    textoAdmin: String,
     mostrarMedallasDemo: Boolean,
     gestionLocal: (@Composable () -> Unit)?,
 ) {
@@ -178,7 +192,7 @@ private fun ContenidoPerfil(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     shape = FullShape,
                 ) {
-                    Text(text = "Panel de administración", style = MaterialTheme.typography.labelLarge)
+                    Text(text = textoAdmin, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -267,8 +281,9 @@ private fun TarjetaKarma(reputacionKarma: Int) {
     }
 }
 
+/** Tarjeta de estado de cuenta; también la usa el aviso de cuenta restringida del flujo de acceso. */
 @Composable
-private fun EstadoDeCuenta(estado: EstadoCuenta) {
+internal fun EstadoDeCuenta(estado: EstadoCuenta) {
     val colores = MaterialTheme.colorScheme
     val (titulo, mensaje) = when (estado) {
         EstadoCuenta.ACTIVA -> "Cuenta activa" to
@@ -514,6 +529,7 @@ private fun PerfilPreview(
     state: PerfilUiState,
     admin: Boolean = false,
     darkTheme: Boolean = false,
+    conSesion: Boolean = false,
 ) {
     MyApplicationTheme(darkTheme = darkTheme) {
         AuroraBackground(modifier = Modifier.fillMaxSize()) {
@@ -522,10 +538,23 @@ private fun PerfilPreview(
                 onReintentar = {},
                 onAdmin = if (admin) ({}) else null,
                 onVolver = {},
+                mostrarMedallasDemo = !conSesion,
+                onCerrarSesion = if (conSesion) ({}) else null,
+                textoAdmin = if (conSesion) "Revisar publicaciones" else "Panel de administración",
             )
         }
     }
 }
+
+@Preview(name = "Sesión real Claro", widthDp = 360, heightDp = 696, showBackground = true)
+@Composable
+private fun SesionRealClaroPreview() =
+    PerfilPreview(perfilDe(FakeData.usuarioActual), darkTheme = false, conSesion = true)
+
+@Preview(name = "Sesión real revisor Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun SesionRevisorOscuroPreview() =
+    PerfilPreview(perfilDe(FakeData.administrador), admin = true, darkTheme = true, conSesion = true)
 
 @Preview(name = "Activa Claro", widthDp = 360, heightDp = 696, showBackground = true)
 @Composable

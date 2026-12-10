@@ -9,6 +9,7 @@ import com.upb.vamospues.data.remote.vamospues.common.ApiCallResult
 import com.upb.vamospues.model.Categoria
 import com.upb.vamospues.model.DetalleLobbyRemoto
 import com.upb.vamospues.model.ResumenLobby
+import com.upb.vamospues.model.UsuarioAutenticado
 
 /**
  * Implementación remota de [LobbyLecturas] (P-09B.1). Solo lee: no conoce sesión, cachés ni
@@ -20,11 +21,15 @@ class LobbyLecturasRemotas(
     private val lobbies: LobbiesLecturaRemoteDataSource,
 ) : LobbyLecturas {
 
-    override suspend fun listarCategorias(): ApiCallResult<List<Categoria>> =
-        categorias.listar().mapearLectura { lista -> lista.map { requireNotNull(it).aDominio() } }
+    override suspend fun listarCategorias(): ApiCallResult<List<Categoria>> = listarCategorias(null)
 
-    override suspend fun obtenerCategoria(categoriaId: String): ApiCallResult<Categoria> =
-        categorias.obtener(categoriaId).mapearLectura { dto ->
+    suspend fun listarCategorias(identidad: UsuarioAutenticado?): ApiCallResult<List<Categoria>> =
+        categorias.listar(identidad).mapearLectura { lista -> lista.map { requireNotNull(it).aDominio() } }
+
+    override suspend fun obtenerCategoria(categoriaId: String): ApiCallResult<Categoria> = obtenerCategoria(categoriaId, null)
+
+    suspend fun obtenerCategoria(categoriaId: String, identidad: UsuarioAutenticado?): ApiCallResult<Categoria> =
+        categorias.obtener(categoriaId, identidad).mapearLectura { dto ->
             dto.aDominio().also { require(it.id == categoriaId) { "La categoría devuelta no coincide" } }
         }
 
@@ -33,8 +38,10 @@ class LobbyLecturasRemotas(
         lobbies.listarLobbies().mapearLectura { lista -> lista.map { requireNotNull(it).aResumen() } }
 
     /** 404 `LOBBY_NOT_FOUND` se conserva como Failure; ver [esLobbyNoEncontrado] y [aResultadoDetalle]. */
-    override suspend fun obtenerLobby(lobbyId: String, usuarioId: String): ApiCallResult<DetalleLobbyRemoto> =
-        lobbies.obtenerLobby(lobbyId, usuarioId).mapearLectura { dto ->
+    override suspend fun obtenerLobby(lobbyId: String, usuarioId: String): ApiCallResult<DetalleLobbyRemoto> = obtenerLobby(lobbyId, usuarioId, null)
+
+    suspend fun obtenerLobby(lobbyId: String, usuarioId: String, identidad: UsuarioAutenticado?): ApiCallResult<DetalleLobbyRemoto> =
+        lobbies.obtenerLobby(lobbyId, usuarioId, identidad).mapearLectura { dto ->
             dto.aDetalle(usuarioId).also {
                 require(it.resumen.id == lobbyId) { "El lobby devuelto no coincide" }
             }
@@ -55,18 +62,22 @@ class LobbyLecturasRemotas(
             lista.map { requireNotNull(it).aResumen() }
         }
 
-    override suspend fun listarPublicosActivos(): ApiCallResult<List<ResumenLobby>> =
-        lobbies.listarPublicosActivos().mapearLectura { lista -> lista.map { requireNotNull(it).aResumen() } }
+    override suspend fun listarPublicosActivos(): ApiCallResult<List<ResumenLobby>> = listarPublicosActivos(null)
 
-    override suspend fun listarMisLobbies(usuarioId: String): ApiCallResult<List<ResumenLobby>> =
-        lobbies.listarMisLobbies(usuarioId).mapearLectura { lista ->
+    suspend fun listarPublicosActivos(identidad: UsuarioAutenticado?): ApiCallResult<List<ResumenLobby>> =
+        lobbies.listarPublicosActivos(identidad).mapearLectura { lista -> lista.map { requireNotNull(it).aResumen() } }
+
+    override suspend fun listarMisLobbies(usuarioId: String): ApiCallResult<List<ResumenLobby>> = listarMisLobbies(usuarioId, null)
+
+    suspend fun listarMisLobbies(usuarioId: String, identidad: UsuarioAutenticado?): ApiCallResult<List<ResumenLobby>> =
+        lobbies.listarMisLobbies(usuarioId, identidad).mapearLectura { lista ->
             lista.map { requireNotNull(it).aResumen(usuarioId) }
         }
 
     companion object {
-        fun crear() = LobbyLecturasRemotas(
-            CategoriasRemoteDataSource.crear(),
-            LobbiesLecturaRemoteDataSource.crear(),
+        fun crear(proveedorToken: com.upb.vamospues.data.auth.ProveedorIdToken? = null) = LobbyLecturasRemotas(
+            CategoriasRemoteDataSource.crear(proveedorToken),
+            LobbiesLecturaRemoteDataSource.crear(proveedorToken),
         )
     }
 }
