@@ -1,23 +1,24 @@
 package com.upb.vamospues.data.remote.vamospues.moderacion
 
 import com.upb.vamospues.data.remote.vamospues.common.ApiEnvelope
-import com.upb.vamospues.data.remote.vamospues.common.DecisionDto
+import com.upb.vamospues.data.remote.vamospues.common.SolicitudAutenticada
 import retrofit2.Response
 import retrofit2.http.Body
-import retrofit2.http.GET
 import retrofit2.http.POST
-import retrofit2.http.Query
 
 interface ModeracionApiService {
-    @GET("functions/get-lobbies-pendientes")
+    @POST("functions/vp2-get-lobbies-pendientes")
     suspend fun listarPendientes(
-        @Query("usuarioId") usuarioId: String,
+        @Body solicitud: SolicitudAutenticada<Map<String, String>>,
     ): Response<ApiEnvelope<List<LobbyPendienteDto?>>>
 
-    @POST("functions/revisar-lobby")
+    @POST("functions/vp2-revisar-lobby")
     suspend fun revisarLobby(
-        @Query("id") id: String,
-        @Query("usuarioId") usuarioId: String,
-        @Body decision: DecisionDto,
+        @Body solicitud: SolicitudAutenticada<RevisarLobbyDatosDto>,
     ): Response<ApiEnvelope<LobbyRevisadoDto>>
 }
+
+data class RevisarLobbyDatosDto(
+    val id: String,
+    val aprobar: Boolean,
+)

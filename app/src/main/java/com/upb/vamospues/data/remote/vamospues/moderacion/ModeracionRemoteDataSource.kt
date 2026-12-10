@@ -1,24 +1,49 @@
 package com.upb.vamospues.data.remote.vamospues.moderacion
 
+import com.upb.vamospues.data.auth.ProveedorIdToken
 import com.upb.vamospues.data.remote.RetrofitClient
 import com.upb.vamospues.data.remote.vamospues.common.ApiCallExecutor
 import com.upb.vamospues.data.remote.vamospues.common.ApiCallResult
-import com.upb.vamospues.data.remote.vamospues.common.DecisionDto
+import com.upb.vamospues.data.remote.vamospues.common.ApiFailureKind
+import com.upb.vamospues.data.remote.vamospues.common.SolicitudAutenticada
+import com.upb.vamospues.model.UsuarioAutenticado
+import com.upb.vamospues.util.Resultado
 
-class ModeracionRemoteDataSource(private val service: ModeracionApiService) {
-    suspend fun listarPendientes(usuarioId: String): ApiCallResult<List<LobbyPendienteDto?>> =
-        ApiCallExecutor.execute { service.listarPendientes(usuarioId) }
+class ModeracionRemoteDataSource(
+    private val service: ModeracionApiService,
+    private val proveedorToken: ProveedorIdToken? = null,
+) {
+    suspend fun listarPendientes(
+        identidad: UsuarioAutenticado? = null,
+    ): ApiCallResult<List<LobbyPendienteDto?>> {
+        val token = obtenerToken(identidad) ?: return ApiCallResult.Failure(ApiFailureKind.ACCESS_UNAVAILABLE)
+        return ApiCallExecutor.execute { service.listarPendientes(SolicitudAutenticada(token, emptyMap())) }
+    }
 
     suspend fun revisarLobby(
         id: String,
-        usuarioId: String,
-        decision: DecisionDto,
-    ): ApiCallResult<LobbyRevisadoDto> =
-        ApiCallExecutor.execute { service.revisarLobby(id, usuarioId, decision) }
+        aprobar: Boolean,
+        identidad: UsuarioAutenticado? = null,
+    ): ApiCallResult<LobbyRevisadoDto> {
+        val token = obtenerToken(identidad) ?: return ApiCallResult.Failure(ApiFailureKind.ACCESS_UNAVAILABLE)
+        return ApiCallExecutor.execute {
+            service.revisarLobby(SolicitudAutenticada(token, RevisarLobbyDatosDto(id, aprobar)))
+        }
+    }
+
+    private suspend fun obtenerToken(identidad: UsuarioAutenticado?): String? {
+        if (proveedorToken == null || identidad == null) return ""
+        return when (val res = proveedorToken.obtenerIdToken(identidad)) {
+            is Resultado.Exito -> res.datos
+            is Resultado.Error -> null
+        }
+    }
 
     companion object {
-        fun crear(): ModeracionRemoteDataSource = ModeracionRemoteDataSource(
-            RetrofitClient.crearVamosPues().create(ModeracionApiService::class.java),
-        )
+        fun crear(proveedorToken: ProveedorIdToken? = null): ModeracionRemoteDataSource =
+            ModeracionRemoteDataSource(
+                RetrofitClient.crearVamosPuesSinAuth().create(ModeracionApiService::class.java),
+                proveedorToken,
+            )
     }
 }

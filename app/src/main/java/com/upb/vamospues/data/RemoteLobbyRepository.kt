@@ -1,6 +1,5 @@
 package com.upb.vamospues.data
 
-import com.upb.vamospues.BuildConfig
 import com.upb.vamospues.data.lobbies.IdentidadLocal
 import com.upb.vamospues.data.lobbies.LobbiesRepository
 import com.upb.vamospues.data.lobbies.LobbyComandos
@@ -24,6 +23,7 @@ import com.upb.vamospues.data.remote.vamospues.usuarios.UsuariosRemoteDataSource
 import com.upb.vamospues.model.DetalleLobbyRemoto
 import com.upb.vamospues.model.Usuario
 import com.upb.vamospues.model.enums.EstadoCuenta
+import com.upb.vamospues.model.enums.RolUsuario
 import com.upb.vamospues.util.Resultado
 import java.time.DateTimeException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -37,7 +37,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.update
 
-private const val SIN_SESION = "Selecciona un perfil de prueba para continuar."
+private const val SIN_SESION = "Inicia sesión para continuar."
 private const val SESION_CAMBIO = "La sesión cambió. Vuelve a cargar los datos."
 private const val SIN_PERMISO_REVISION = "No tienes autorización para revisar lobbies."
 
@@ -124,7 +124,8 @@ class RemoteLobbyRepository(
         }
 
     private fun puedeRevisar(actor: Usuario): Boolean =
-        BuildConfig.DEBUG && actor.id == ID_REVISOR_DE_PRUEBA && actor.estado == EstadoCuenta.ACTIVA
+        (actor.rol == RolUsuario.REVISOR || actor.rol == RolUsuario.ADMINISTRADOR) &&
+            actor.estado == EstadoCuenta.ACTIVA
 
     private suspend fun consultarDetalle(lobbyId: String, actor: Usuario): Resultado<DetalleLobbyRemoto?> =
         protegido {
@@ -150,7 +151,6 @@ class RemoteLobbyRepository(
 
     private suspend fun sesionVigente(actor: Usuario?): Boolean {
         currentCoroutineContext().ensureActive()
-        // La identidad remota entrega la misma instancia durante una selección.
         return identidad.obtenerUsuarioActual() === actor
     }
 
@@ -188,7 +188,7 @@ class RemoteLobbyRepository(
         }
 
     companion object {
-        fun crear(identidad: IdentidadPruebaRemota): RemoteLobbyRepository {
+        fun crear(identidad: IdentidadLocal): RemoteLobbyRepository {
             val lecturas = LobbyLecturasRemotas.crear()
             val participaciones = ParticipacionComandosRemotos(ParticipacionesRemoteDataSource.crear())
             return RemoteLobbyRepository(

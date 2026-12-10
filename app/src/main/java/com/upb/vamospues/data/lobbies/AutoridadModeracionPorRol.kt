@@ -1,11 +1,11 @@
 package com.upb.vamospues.data.lobbies
 
-import com.upb.vamospues.model.Administrador
 import com.upb.vamospues.model.Usuario
+import com.upb.vamospues.model.enums.EstadoCuenta
+import com.upb.vamospues.model.enums.RolUsuario
 
-class AutoridadModeracionPorRol(
-    private val idsRevisoresAutorizados: Set<String> = setOf("admin"),
-) : AutoridadModeracionLocal {
+class AutoridadModeracionPorRol : AutoridadModeracionLocal {
     override fun puedeRevisar(usuario: Usuario): Boolean =
-        usuario is Administrador || usuario.id in idsRevisoresAutorizados
+        (usuario.rol == RolUsuario.REVISOR || usuario.rol == RolUsuario.ADMINISTRADOR) &&
+            usuario.estado == EstadoCuenta.ACTIVA
 }

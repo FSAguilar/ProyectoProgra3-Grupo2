@@ -25,6 +25,19 @@ object RetrofitClient {
         if (Config.MODO_DEMO) null else VamosPuesDebugCredential.obtener()
     }
 
+    fun crearVamosPuesSinAuth(baseUrl: HttpUrl = vamosPuesUrl): Retrofit = Retrofit.Builder()
+        .baseUrl(baseUrl)
+        .client(
+            cliente.newBuilder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .retryOnConnectionFailure(false)
+                .build()
+        )
+        .addConverterFactory(ApiEnvelopeConverter())
+        .addConverterFactory(GsonConverterFactory.create())
+        .build()
+
     internal fun crearVamosPues(
         baseUrl: HttpUrl,
         credencial: VamosPuesCredentialProvider,

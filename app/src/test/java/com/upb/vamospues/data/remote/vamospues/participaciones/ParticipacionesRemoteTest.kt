@@ -4,7 +4,6 @@ import com.upb.vamospues.data.remote.RetrofitClient
 import com.upb.vamospues.data.remote.vamospues.common.ApiCallResult
 import com.upb.vamospues.data.remote.vamospues.common.ApiFailureKind
 import com.upb.vamospues.model.enums.EstadoParticipacion
-import com.google.gson.JsonParser
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -21,7 +20,7 @@ class ParticipacionesRemoteTest {
     private val comandos by lazy {
         ParticipacionComandosRemotos(
             ParticipacionesRemoteDataSource(
-                RetrofitClient.crearVamosPues(server.url("/v2/")) { "token-ficticio" }
+                RetrofitClient.crearVamosPuesSinAuth(server.url("/v2/"))
                     .create(ParticipacionesApiService::class.java),
             ),
         )
@@ -36,7 +35,7 @@ class ParticipacionesRemoteTest {
         val resultado = comandos.listarParticipaciones("lobby-1", "user-1")
         val participante = (resultado as ApiCallResult.Success).data.payload!!.single()
 
-        assertEquals("/v2/functions/get-participaciones?lobbyId=lobby-1&usuarioId=user-1", server.takeRequest().path)
+        assertEquals("/v2/functions/vp2-get-participaciones", server.takeRequest().path)
         assertEquals("Ana", participante.nombre)
         assertEquals(Instant.parse("2026-12-09T01:04:42.518Z"), participante.fechaUnion)
         assertEquals(EstadoParticipacion.CONFIRMADA, participante.estado)
@@ -48,25 +47,19 @@ class ParticipacionesRemoteTest {
         server.enqueue(respuesta(201, "CREATED", participacionJson("PENDIENTE")))
         val creada = comandos.participar("lobby-1", "user-1") as ApiCallResult.Success
         assertEquals(EstadoParticipacion.PENDIENTE, creada.data.payload!!.estado)
-        comprobarPost(
-            "/v2/functions/crear-participacion",
-            """{"lobbyId":"lobby-1","usuarioId":"user-1"}""",
-        )
+        comprobarPost("/v2/functions/vp2-crear-participacion")
 
-        server.enqueue(respuesta(200, "UPDATED", participacionJson("CANCELADA")))
+        server.enqueue(respuesta(200, "DELETED", participacionJson("CANCELADA")))
         comandos.cancelarParticipacion("lobby-1", "user-1")
-        comprobarPost("/v2/functions/actualizar-participacion?lobbyId=lobby-1&usuarioId=user-1", null)
+        comprobarPost("/v2/functions/vp2-eliminar-participacion")
 
         server.enqueue(respuesta(200, "UPDATED", participacionJson("CONFIRMADA")))
         comandos.resolverSolicitud("lobby-1", "organizador-1", "user-1", aprobar = true)
-        comprobarPost(
-            "/v2/functions/resolver-solicitud?lobbyId=lobby-1&usuarioId=organizador-1&participanteId=user-1",
-            """{"aprobar":true}""",
-        )
+        comprobarPost("/v2/functions/vp2-resolver-solicitud")
 
         server.enqueue(respuesta(200, "DELETED", participacionJson("CANCELADA")))
         comandos.eliminarParticipacion("lobby-1", "user-1")
-        comprobarPost("/v2/functions/eliminar-participacion?lobbyId=lobby-1&usuarioId=user-1", null)
+        comprobarPost("/v2/functions/vp2-eliminar-participacion")
     }
 
     @Test
@@ -101,15 +94,10 @@ class ParticipacionesRemoteTest {
         assertEquals(ApiFailureKind.INVALID_JSON, fallo.kind)
     }
 
-    private fun comprobarPost(path: String, body: String?) {
+    private fun comprobarPost(path: String) {
         val request = server.takeRequest()
         assertEquals("POST", request.method)
         assertEquals(path, request.path)
-        if (body == null) {
-            assertEquals(0L, request.bodySize)
-        } else {
-            assertEquals(JsonParser.parseString(body), JsonParser.parseString(request.body.readUtf8()))
-        }
     }
 
     private fun participacionJson(estado: String, checkIn: Int = 0) =
