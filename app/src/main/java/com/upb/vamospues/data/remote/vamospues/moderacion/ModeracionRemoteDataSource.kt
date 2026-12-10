@@ -25,6 +25,7 @@ class ModeracionRemoteDataSource(
         aprobar: Boolean,
         identidad: UsuarioAutenticado? = null,
     ): ApiCallResult<LobbyRevisadoDto> {
+        if (id.isBlank()) return ApiCallResult.Failure(ApiFailureKind.INVALID_JSON)
         val token = obtenerToken(identidad) ?: return ApiCallResult.Failure(ApiFailureKind.ACCESS_UNAVAILABLE)
         return ApiCallExecutor.execute {
             service.revisarLobby(SolicitudAutenticada(token, RevisarLobbyDatosDto(id, aprobar)))
@@ -32,7 +33,8 @@ class ModeracionRemoteDataSource(
     }
 
     private suspend fun obtenerToken(identidad: UsuarioAutenticado?): String? {
-        if (proveedorToken == null || identidad == null) return ""
+        if (proveedorToken == null) return ""
+        if (identidad == null) return null
         return when (val res = proveedorToken.obtenerIdToken(identidad)) {
             is Resultado.Exito -> res.datos
             is Resultado.Error -> null
@@ -40,9 +42,12 @@ class ModeracionRemoteDataSource(
     }
 
     companion object {
-        fun crear(proveedorToken: ProveedorIdToken? = null): ModeracionRemoteDataSource =
+        fun crear(
+            proveedorToken: ProveedorIdToken? = null,
+            retrofit: retrofit2.Retrofit = RetrofitClient.crearVamosPuesSinAuth(),
+        ): ModeracionRemoteDataSource =
             ModeracionRemoteDataSource(
-                RetrofitClient.crearVamosPuesSinAuth().create(ModeracionApiService::class.java),
+                retrofit.create(ModeracionApiService::class.java),
                 proveedorToken,
             )
     }

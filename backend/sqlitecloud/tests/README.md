@@ -1,14 +1,13 @@
-# Pruebas C1
+# Pruebas locales de C5.0
 
-La prueba estática verifica que las funciones usan el autenticador común y que el contrato exige `datos`, proyecto, issuer y RS256.
-
-Desde `backend/sqlitecloud/` ejecutar:
+Requieren Node 24 o compatible con `node:sqlite`. Desde la raíz del repositorio:
 
 ```powershell
-pnpm exec node tests/vp2-contract.test.js
-pnpm exec node scripts/build-functions.js
+node backend/sqlitecloud/scripts/build-functions.js
+node backend/sqlitecloud/scripts/build-functions.js --check
+node --test backend/sqlitecloud/tests/*.test.js
 ```
 
-La carpeta `dist/` contiene los JS autocontenidos para pegar en Edge Functions. Las pruebas con tokens reales son manuales y deben ejecutarse únicamente contra una base aislada de SQLite Cloud.
+La suite comprueba que los 23 artefactos correspondan al generador y se puedan compilar sin dependencias de archivos en el runtime. Las pruebas de comportamiento ejecutan artefactos con una clave RSA sintética, un servicio de claves simulado y SQLite en memoria inicializado desde `legacy/schema.json`. El reset de prueba solo afecta filas sintéticas de esa base en memoria.
 
-Matriz mínima manual: token ausente/falso/expirado/otro proyecto/firma alterada (`401`); perfil inexistente (`404`); nombre inválido (`400`); usuario activo válido (`200`); aprovisionamiento repetido (`200`); rol o actor falsificado ignorado; cuenta restringida sin operaciones protegidas (`403` según la función protegida).
+Estas pruebas no alcanzan el gateway de SQLite Cloud ni Firebase. El [inventario de despliegue](../DEPLOY.md) documenta las comprobaciones de staging pendientes.

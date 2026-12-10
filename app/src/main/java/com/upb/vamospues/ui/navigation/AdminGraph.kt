@@ -8,8 +8,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -47,7 +51,7 @@ fun NavGraphBuilder.adminGraph(usuarioSesion: Usuario? = null) {
     composable(Rutas.ADMIN) {
         if (!Config.modoDemoEnUi()) {
             if (usuarioSesion?.puedeAccederRevision() == true) {
-                RevisionLocalDestino()
+                ModeracionPublicacionesDestino()
             } else {
                 AccesoRevisionDenegado()
             }
@@ -182,18 +186,29 @@ private fun AdminDestino() {
 
 
 @Composable
-private fun RevisionLocalDestino() {
+private fun ModeracionPublicacionesDestino() {
     val vm: RevisionLocalViewModel = viewModel(factory = RevisionLocalViewModel.factory(LocalContext.current))
     val state by vm.uiState.collectAsStateWithLifecycle()
     val mensaje by vm.mensaje.collectAsStateWithLifecycle()
-    DestinoProvisional("Revisión local de prueba") {
-        Text(state.aviso)
-        mensaje?.let { Text(it) }
-        state.pendientes.forEach { lobby ->
-            Text(lobby.titulo)
-            Text(lobby.descripcion)
-            TextButton(onClick = { vm.revisar(lobby.id, true) }) { Text("Aprobar") }
-            TextButton(onClick = { vm.revisar(lobby.id, false) }) { Text("Rechazar") }
+    val enviando by vm.enviando.collectAsStateWithLifecycle()
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        DestinoProvisional("Moderación de publicaciones") {
+            Text(state.aviso)
+            mensaje?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            state.pendientes.forEach { lobby ->
+                Text(lobby.titulo, style = MaterialTheme.typography.titleMedium)
+                Text(lobby.descripcion)
+                TextButton(enabled = !enviando, onClick = { vm.revisar(lobby.id, aprobar = true) }) {
+                    Text("Aprobar")
+                }
+                TextButton(enabled = !enviando, onClick = { vm.revisar(lobby.id, aprobar = false) }) {
+                    Text("Rechazar")
+                }
+            }
         }
     }
 }

@@ -32,6 +32,11 @@ class ParticipacionesRemoteDataSource(
         }
     }
 
+    suspend fun cancelar(lobbyId: String, identidad: UsuarioAutenticado?): ApiCallResult<ParticipacionDto> {
+        val token = obtenerToken(identidad) ?: return ApiCallResult.Failure(ApiFailureKind.ACCESS_UNAVAILABLE)
+        return ApiCallExecutor.execute { service.cancelar(SolicitudAutenticada(token, EliminarParticipacionDatosDto(lobbyId))) }
+    }
+
     suspend fun eliminar(
         lobbyId: String,
         identidad: UsuarioAutenticado? = null,
@@ -53,7 +58,8 @@ class ParticipacionesRemoteDataSource(
     }
 
     private suspend fun obtenerToken(identidad: UsuarioAutenticado?): String? {
-        if (proveedorToken == null || identidad == null) return ""
+        if (proveedorToken == null) return ""
+        if (identidad == null) return null
         return when (val res = proveedorToken.obtenerIdToken(identidad)) {
             is Resultado.Exito -> res.datos
             is Resultado.Error -> null
@@ -61,8 +67,11 @@ class ParticipacionesRemoteDataSource(
     }
 
     companion object {
-        fun crear(proveedorToken: ProveedorIdToken? = null) = ParticipacionesRemoteDataSource(
-            RetrofitClient.crearVamosPuesSinAuth().create(ParticipacionesApiService::class.java),
+        fun crear(
+            proveedorToken: ProveedorIdToken? = null,
+            retrofit: retrofit2.Retrofit = RetrofitClient.crearVamosPuesSinAuth(),
+        ) = ParticipacionesRemoteDataSource(
+            retrofit.create(ParticipacionesApiService::class.java),
             proveedorToken,
         )
     }

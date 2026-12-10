@@ -21,6 +21,7 @@ import com.upb.vamospues.ui.screens.auth.AuthViewModelContract
 import com.upb.vamospues.ui.screens.auth.CompletarPerfilScreen
 import com.upb.vamospues.ui.screens.auth.CuentaRestringidaScreen
 import com.upb.vamospues.ui.screens.auth.ErrorSesionScreen
+import com.upb.vamospues.ui.screens.auth.VerificacionCorreoScreen
 
 /**
  * Clave del alcance protegido: solo existe con una sesión [EstadoSesion.Activa]. Cualquier otro
@@ -59,6 +60,13 @@ fun AppRaiz(auth: AuthViewModelContract) {
             when (estado) {
                 EstadoSesion.Cargando -> PantallaCargando(mensaje = "Verificando tu sesión…")
                 EstadoSesion.SinSesion -> AuthGraph(auth)
+                is EstadoSesion.VerificacionPendiente -> VerificacionCorreoScreen(
+                    email = estado.identidad.email,
+                    state = formulario,
+                    onComprobar = auth::reintentar,
+                    onReenviar = auth::reenviarVerificacion,
+                    onCerrarSesion = auth::cerrarSesion,
+                )
                 is EstadoSesion.RequierePerfil -> CompletarPerfilScreen(
                     state = formulario,
                     email = estado.identidad.email,

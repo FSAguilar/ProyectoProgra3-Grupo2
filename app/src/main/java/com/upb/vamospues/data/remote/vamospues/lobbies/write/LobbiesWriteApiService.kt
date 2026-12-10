@@ -32,6 +32,13 @@ data class ActualizarLobbyParamsDto(
     val tipoAcceso: String,
     val visibilidad: String,
     val nivel: String,
+    val fechaHora: String,
+    val zonaId: String,
+    val latitud: Double,
+    val longitud: Double,
+    val nombreLugar: String,
+    val direccion: String,
+    val referencia: String,
 )
 
 data class EliminarLobbyDatosDto(

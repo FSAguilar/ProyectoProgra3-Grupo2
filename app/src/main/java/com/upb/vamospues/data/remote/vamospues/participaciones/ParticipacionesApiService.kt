@@ -17,6 +17,9 @@ interface ParticipacionesApiService {
         @Body solicitud: SolicitudAutenticada<CrearParticipacionDatosDto>,
     ): Response<ApiEnvelope<ParticipacionDto>>
 
+    @POST("functions/vp2-actualizar-participacion")
+    suspend fun cancelar(@Body solicitud: SolicitudAutenticada<EliminarParticipacionDatosDto>): Response<ApiEnvelope<ParticipacionDto>>
+
     @POST("functions/vp2-eliminar-participacion")
     suspend fun eliminar(
         @Body solicitud: SolicitudAutenticada<EliminarParticipacionDatosDto>,

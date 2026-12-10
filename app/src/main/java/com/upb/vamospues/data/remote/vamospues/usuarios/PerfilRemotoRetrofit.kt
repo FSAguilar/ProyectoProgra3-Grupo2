@@ -130,7 +130,7 @@ class PerfilRemotoRetrofit(
             notificadorRestringido: NotificadorAccesoRestringido? = null,
         ) = PerfilRemotoRetrofit(
             proveedorToken = proveedorToken,
-            service = RetrofitClient.crearVamosPuesSinAuth().create(PerfilApiService::class.java),
+            service = RetrofitClient.crearVamosPuesAutenticado().create(PerfilApiService::class.java),
             notificadorRestringido = notificadorRestringido,
         )
     }

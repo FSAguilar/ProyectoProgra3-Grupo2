@@ -1,5 +1,6 @@
 package com.upb.vamospues.data.remote.vamospues.moderacion
 
+import com.google.gson.annotations.SerializedName
 import com.upb.vamospues.data.remote.vamospues.common.ApiEnvelope
 import com.upb.vamospues.data.remote.vamospues.common.SolicitudAutenticada
 import retrofit2.Response
@@ -19,6 +20,6 @@ interface ModeracionApiService {
 }
 
 data class RevisarLobbyDatosDto(
-    val id: String,
-    val aprobar: Boolean,
+    @SerializedName("id") val id: String,
+    @SerializedName("aprobar") val aprobar: Boolean,
 )

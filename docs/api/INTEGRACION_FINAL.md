@@ -1,12 +1,12 @@
 # Integración final de VamosPues
 
-P-09 integra las Edge Functions de SQLite Cloud en la aplicación Android. El contrato vigente es [OpenAPI 0.3.0](openapi.yaml). Las firmas entre componentes y el reparto del código están en [Contratos Android](android-contracts.md).
+La aplicación Android usa Firebase Authentication y las Edge Functions vp2 de SQLite Cloud. Los contratos vigentes están en [OpenAPI](openapi.yaml) y [C0](C0-AUTH-CONTRACTS.md).
 
 ## Arquitectura y persistencia
 
 `Compose → ViewModel → Repository → RemoteDataSource → ApiService (Retrofit/OkHttp)`. Los DTO representan el contrato, los mappers los convierten a modelos de dominio y los ViewModels exponen estado observable. La UI se comunica con los repositorios por medio de los ViewModels.
 
-`VamosPuesDependencias` comparte `RemoteLobbyRepository` e `IdentidadPruebaRemota`. SQLite Cloud persiste usuarios, categorías, lobbies y participaciones. El repositorio consulta al suscribirse o reintentar, refresca después de una escritura confirmada y descarta resultados de una sesión anterior. Ante un error se informa el fallo en la UI. `VamosPuesDatabase`, sus esquemas y pruebas históricas siguen en el proyecto.
+`VamosPuesDependencias` comparte `FirebaseAuthRepository`, `CoordinadorSesion` y `RemoteLobbyRepository` en modo real. SQLite Cloud persiste usuarios, categorías, lobbies y participaciones. El repositorio consulta al suscribirse o reintentar, refresca después de una escritura confirmada y descarta resultados de una sesión anterior. Ante un error se informa el fallo en la UI. `VamosPuesDatabase`, sus esquemas y pruebas históricas siguen en el proyecto.
 
 | Integración | Almacenamiento |
 |---|---|
@@ -17,26 +17,16 @@ P-09 integra las Edge Functions de SQLite Cloud en la aplicación Android. El co
 
 ## Operaciones REST
 
-Las rutas son relativas a `/v2/functions/`. Los errores de negocio conservan HTTP, código y mensaje; los fallos de red, gateway y JSON inválido se distinguen. Los POST conservan su método y carecen de reintento automático.
+El cliente real usa `POST /v2/functions/vp2-*` con el cuerpo `{firebaseToken, datos}`. Los datos de actor se resuelven en el servidor. Cancelar una participación usa `vp2-actualizar-participacion`. El borrado de una participación cancelada usa `vp2-eliminar-participacion`. Las solicitudes de creación y edición de lobbies convierten la fecha y hora a `America/La_Paz` a precisión de segundos. Los contratos y respuestas están en [OpenAPI](openapi.yaml).
 
-| Área | GET | POST |
-|---|---|---|
-| Categorías (5) | `get-categorias`, `get-categoria` | `crear-categoria`, `actualizar-categoria`, `eliminar-categoria` |
-| Lobbies (9) | `get-lobbies`, `get-lobby`, `get-lobbies-categoria`, `get-lobbies-detalle`, `get-lobbies-publicos-activos`, `get-mis-lobbies` | `crear-lobby`, `actualizar-lobby`, `eliminar-lobby` |
-| Moderación (2) | `get-lobbies-pendientes` | `revisar-lobby` |
-| Participaciones (5) | `get-participaciones` | `crear-participacion`, `actualizar-participacion`, `eliminar-participacion`, `resolver-solicitud` |
-| Usuarios (5) | `get-usuarios`, `get-usuario` | `crear-usuario`, `actualizar-usuario`, `eliminar-usuario` |
+## Configuración para la presentación
 
-Crear lobby exige `201 CREATED` con ID. Actualizar, eliminar y revisar exigen `200`, su código de contrato y su payload. La cola exige `200 OK` con una lista; `[]` es un éxito. Los enum separan cuenta `ACTIVA` de lobby `ACTIVO`. Al crear o editar, la hora local y zona de la solicitud se convierten a `America/La_Paz` conservando el instante y se envían a precisión de segundos. Las fechas de unión se leen como instantes.
+1. Ejecutar la variante `debug` con `MODO_DEMO=false`.
+2. Registrar una cuenta o iniciar sesión. Si el correo está pendiente, abrir el enlace y pulsar **Ya verifiqué mi correo**. El botón **Reenviar correo** vuelve a solicitar el mensaje.
+3. Si falta el perfil, completar un nombre de 2 a 80 caracteres. Después se habilita el grafo principal. La cola de revisión requiere un rol autorizado y una cuenta activa.
+4. Las Edge Functions desplegadas manualmente deben apuntar a `vamospues_dbbuc.db`. Android conserva la URL del gateway configurada y no elige la base.
 
-## Configuración DEBUG
-
-1. Ejecutar la variante `debug` desde Android Studio con `MODO_DEMO=false`.
-2. Abrir **VamosPues · Credencial DEBUG** desde el lanzador. Introducir la credencial autorizada en la pantalla, pulsar **Activar** y luego **Ir a VamosPues**.
-3. En **Explorar**, usar **Reintentar** si la primera lectura ocurrió antes de configurar la credencial. En **Perfil**, elegir un perfil de prueba ya provisionado. El revisor se elige explícitamente.
-4. Al terminar, quitar la selección en Perfil y borrar la credencial en la entrada DEBUG.
-
-El token de SQLite Cloud vive en memoria y se envía únicamente al origen configurado. La pantalla y el acceso compartido se limitan a DEBUG. Mantener el token fuera del código, BuildConfig y Git. Demo y previews usan datos de ejemplo.
+El regreso a primer plano y los 403 de negocio solicitan una revalidación del perfil. La consulta propia no emite esa señal. Una revalidación sin cambios conserva el actor y la pantalla. El modo demo usa sus datos simulados.
 
 ## Pruebas
 

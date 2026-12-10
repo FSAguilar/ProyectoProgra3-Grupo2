@@ -1,6 +1,12 @@
 package com.upb.vamospues.data.remote.vamospues.moderacion
 
+import com.google.gson.JsonParser
+import com.upb.vamospues.data.auth.ProveedorIdToken
 import com.upb.vamospues.data.remote.RetrofitClient
+import com.upb.vamospues.model.UsuarioAutenticado
+import com.upb.vamospues.util.Resultado
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import com.upb.vamospues.data.remote.vamospues.common.ApiCallResult
 import com.upb.vamospues.data.remote.vamospues.common.ApiFailureKind
 import com.upb.vamospues.model.estado.Activo
@@ -77,6 +83,41 @@ class ModeracionRemoteTest {
         val request = server.takeRequest()
         assertEquals("POST", request.method)
         assertEquals("/v2/functions/vp2-get-lobbies-pendientes", request.path)
+
+        server.enqueue(MockResponse().setResponseCode(200).setHeader("Content-Type", "application/json")
+            .setBody(jsonRespuesta.replace("lobby-pend-1", " ")))
+        comprobarInvalido(200, comandos.listarPendientes("revisor-1"))
+    }
+
+    @Test
+    fun enviaElIdDeLaPublicacionYLaDecisionConLaIdentidadFirebaseOriginal() = runBlocking {
+        val identidad = UsuarioAutenticado("uid-firebase-revisor", "revisor@example.test")
+        val proveedor = ProveedorIdToken {
+            assertSame(identidad, it)
+            Resultado.Exito("token-ficticio")
+        }
+        val comando = RemoteModeracionComandos(ModeracionRemoteDataSource(service, proveedor))
+        for ((aprobar, estado) in listOf(true to "ACTIVO", false to "BLOQUEADO")) {
+            server.enqueue(exito(200, "UPDATED", """{"id":"lobby-pend-1","titulo":"Encuentro","estado":"$estado"}"""))
+            val resultado = comando.revisarLobbyAutenticado("lobby-pend-1", identidad.uid, aprobar, identidad)
+            assertTrue(resultado is ApiCallResult.Success)
+
+            val peticion = server.takeRequest()
+            assertEquals("POST", peticion.method)
+            assertEquals("/v2/functions/vp2-revisar-lobby", peticion.path)
+            assertNull(peticion.getHeader("Authorization"))
+            val json = JsonParser.parseString(peticion.body.readUtf8()).asJsonObject
+            assertEquals(setOf("firebaseToken", "datos"), json.keySet())
+            assertEquals("token-ficticio", json.get("firebaseToken").asString)
+            val datos = json.getAsJsonObject("datos")
+            assertEquals(setOf("id", "aprobar"), datos.keySet())
+            assertEquals("lobby-pend-1", datos.get("id").asString)
+            assertEquals(aprobar, datos.get("aprobar").asBoolean)
+        }
+
+        val sinIdentificador = comando.revisarLobbyAutenticado(" ", identidad.uid, aprobar = true, identidad = identidad)
+        assertTrue(sinIdentificador is ApiCallResult.Failure)
+        assertEquals(2, server.requestCount)
     }
 
     @Test

@@ -54,12 +54,24 @@ class RevisionLocalViewModel(
 
     private val estadoMensaje = MutableStateFlow<String?>(null)
     val mensaje = estadoMensaje.asStateFlow()
+    private val estadoEnvio = MutableStateFlow(false)
+    val enviando = estadoEnvio.asStateFlow()
     private var comando: Job? = null
 
     fun revisar(id: String, aprobar: Boolean) {
         if (comando?.isActive == true) return
+        if (id.isBlank() || uiState.value.pendientes.none { it.id == id }) {
+            estadoMensaje.value = "La publicación ya no está disponible para revisión."
+            return
+        }
+        estadoMensaje.value = null
+        estadoEnvio.value = true
         comando = viewModelScope.launch {
-            estadoMensaje.value = (repository.revisarLobby(id, aprobar) as? Resultado.Error)?.mensaje
+            try {
+                estadoMensaje.value = (repository.revisarLobby(id, aprobar) as? Resultado.Error)?.mensaje
+            } finally {
+                estadoEnvio.value = false
+            }
         }
     }
 
@@ -68,7 +80,7 @@ class RevisionLocalViewModel(
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 val deps = VamosPuesDependencias.obtener(context)
-                return RevisionLocalViewModel(deps.lobbyRepository, deps.identidadLocal) as T
+                return RevisionLocalViewModel(deps.lobbyRepository, deps.sesionRepository) as T
             }
         }
     }

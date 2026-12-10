@@ -10,8 +10,7 @@ private val zonaServidor = ZoneId.of(CodigosEstado.ZONA_BOLIVIA)
 
 private val FECHA_FORMATTER = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss")
 
-fun SolicitudCrearLobby.aCrearDto(organizadorId: String): CrearLobbyDto = CrearLobbyDto(
-    organizadorId = organizadorId,
+fun SolicitudCrearLobby.aCrearDto(): CrearLobbyDto = CrearLobbyDto(
     categoriaId = categoriaId,
     titulo = titulo,
     descripcion = descripcion,

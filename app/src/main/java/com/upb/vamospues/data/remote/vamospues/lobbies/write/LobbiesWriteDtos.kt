@@ -1,7 +1,6 @@
 package com.upb.vamospues.data.remote.vamospues.lobbies.write
 
 data class CrearLobbyDto(
-    val organizadorId: String,
     val categoriaId: String,
     val titulo: String,
     val descripcion: String,

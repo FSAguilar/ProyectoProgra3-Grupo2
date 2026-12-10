@@ -44,7 +44,7 @@ class ParticipacionComandosRemotos(
         usuarioId: String,
         identidad: UsuarioAutenticado?,
     ): ApiCallResult<ParticipanteVisible> =
-        remote.eliminar(lobbyId, identidad).mapearParticipacionCodigo("UPDATED", "DELETED")
+        remote.cancelar(lobbyId, identidad).mapearParticipacionCodigo("UPDATED")
 
     override suspend fun resolverSolicitud(
         lobbyId: String,
