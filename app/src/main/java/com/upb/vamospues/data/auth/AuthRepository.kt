@@ -5,6 +5,7 @@ import com.upb.vamospues.util.Resultado
 import kotlinx.coroutines.flow.Flow
 
 interface AuthRepository {
+    /** Comparte la misma instancia que obtenerUsuarioActual dentro de una sesión. */
     fun observarSesion(): Flow<UsuarioAutenticado?>
     suspend fun obtenerUsuarioActual(): UsuarioAutenticado?
     suspend fun iniciarSesion(email: String, contrasena: String): Resultado<UsuarioAutenticado>

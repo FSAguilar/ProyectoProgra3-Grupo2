@@ -17,6 +17,12 @@
 
 La implementación de sesión comprobará el UID del perfil con la identidad vigente y descartará respuestas de generaciones anteriores, incluso al salir y volver a iniciar sesión con el mismo UID. Al cerrar la sesión invalidará la identidad de negocio de inmediato. El proveedor de token liga la obtención a la sesión vigente durante toda la operación y falla si esta cambia. Las credenciales y tokens quedan fuera de logs, preferencias, Room y estado de UI.
 
+## Implementación C2 y conexión posterior
+
+`FirebaseAuthRepository` implementa `AuthRepository` y `ProveedorIdToken`. Ambos se comparten desde la misma instancia. El proveedor recibe la instancia de `UsuarioAutenticado` que entregó el repositorio, ya que se usa para distinguir reingresos con el mismo UID. El mínimo local de contraseña es de seis caracteres según el manual docente. Firebase aplica la política configurada del proyecto.
+
+`CoordinadorSesion(auth, perfiles, alcance, solicitudesActualizacion)` conserva la identidad de negocio solo después de validar el perfil privado. C5 conectará al flujo `solicitudesActualizacion` las señales de regreso a primer plano y HTTP 403 del cliente autenticado. El mismo coordinador ofrece `reintentar()` para la acción del formulario. `AuthViewModel(auth, repositorioSesion)` implementa el contrato de presentación y delega la navegación al observador del estado. Durante C2 se prueba el perfil con un fake que implementa `PerfilRemoto`.
+
 ## Autoridad y roles
 
 | Rol con cuenta `ACTIVA` | Permisos |
