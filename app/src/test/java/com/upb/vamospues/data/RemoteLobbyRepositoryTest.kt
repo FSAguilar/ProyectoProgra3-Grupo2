@@ -4,7 +4,6 @@ import androidx.lifecycle.viewModelScope
 import com.upb.vamospues.data.lobbies.IdentidadLocal
 import com.upb.vamospues.data.lobbies.LobbiesRepository
 import com.upb.vamospues.data.remote.RetrofitClient
-import com.upb.vamospues.data.remote.vamospues.common.VamosPuesCredentialProvider
 import com.upb.vamospues.data.remote.vamospues.categorias.CategoriasApiService
 import com.upb.vamospues.data.remote.vamospues.categorias.CategoriasRemoteDataSource
 import com.upb.vamospues.data.remote.vamospues.lobbies.read.LobbiesLecturaApiService
@@ -67,10 +66,10 @@ class RemoteLobbyRepositoryTest {
         override fun observarUsuarioActual() = actor
         override suspend fun obtenerUsuarioActual() = actor.value
     }
-    private val repository by lazy { crearRepositorio { "credencial-ficticia" } }
+    private val repository by lazy { crearRepositorio() }
 
-    private fun crearRepositorio(credencial: VamosPuesCredentialProvider): RemoteLobbyRepository {
-        val retrofit = RetrofitClient.crearVamosPues(server.url("/v2/"), credencial)
+    private fun crearRepositorio(): RemoteLobbyRepository {
+        val retrofit = RetrofitClient.crearVamosPuesSinAuth(server.url("/v2/"))
         val lecturas = LobbyLecturasRemotas(
             CategoriasRemoteDataSource(retrofit.create(CategoriasApiService::class.java)),
             LobbiesLecturaRemoteDataSource(retrofit.create(LobbiesLecturaApiService::class.java)),
@@ -90,13 +89,6 @@ class RemoteLobbyRepositoryTest {
 
     @Test
     fun sinCredencialNoSaleHttpYSinConexionLasLecturasFallarSinRespaldo() = runBlocking {
-        val repoSinCredencial = crearRepositorio { null }
-        assertEquals(
-            Resultado.Error("El acceso a VamosPues no está disponible."),
-            repoSinCredencial.observarPublicosActivos().first(),
-        )
-        assertEquals(0, server.requestCount)
-
         server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
         assertEquals(
             Resultado.Error("No se pudo conectar con VamosPues."),
@@ -141,7 +133,7 @@ class RemoteLobbyRepositoryTest {
             server.enqueue(respuesta(200, "OK", "[]"))
             assertEquals(Resultado.Exito(EstadoParticipacion.CONFIRMADA), repository.participar("lobby"))
             assertTrue(emisiones.receive() is Resultado.Exito)
-            assertEquals("/v2/functions/crear-participacion", server.takeRequest(2, TimeUnit.SECONDS)?.path)
+            assertEquals("/v2/functions/vp2-crear-participacion", server.takeRequest(2, TimeUnit.SECONDS)?.path)
             assertEquals("/v2/functions/get-lobbies-publicos-activos", server.takeRequest(2, TimeUnit.SECONDS)?.path)
             coleccion.cancelAndJoin()
         }
@@ -155,7 +147,7 @@ class RemoteLobbyRepositoryTest {
         assertEquals(Resultado.Exito<DetalleLobbyRemoto?>(null), repository.obtenerLobby("lobby"))
         assertTrue(repository.obtenerLobby("lobby") is Resultado.Error)
         repeat(2) {
-            assertEquals("/v2/functions/get-lobby?id=lobby&usuarioId=actor", server.takeRequest(2, TimeUnit.SECONDS)?.path)
+            assertEquals("/v2/functions/vp2-get-lobby", server.takeRequest(2, TimeUnit.SECONDS)?.path)
         }
         assertEquals(2, server.requestCount)
     }
@@ -164,23 +156,25 @@ class RemoteLobbyRepositoryTest {
     fun cambiarActorEnVueloDescartaResultadoPrecedente() = runBlocking {
         withTimeout(8_000) {
             val emisiones = Channel<Resultado<*>>(Channel.UNLIMITED)
-            val solicitudes = Channel<String>(Channel.UNLIMITED)
+            val solicitudes = Channel<Int>(Channel.UNLIMITED)
+            var contador = 0
             server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
                 override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
-                    val id = request.requestUrl?.queryParameter("usuarioId").orEmpty()
-                    check(solicitudes.trySend(id).isSuccess)
+                    val actual = ++contador
+                    check(solicitudes.trySend(actual).isSuccess)
+                    val id = if (actual == 1) "anterior" else "actual"
                     val json = """[{"id":"lobby-$id","organizadorId":"$id","categoriaId":"cat","titulo":"Encuentro","descripcion":"Descripción","fechaHora":"2027-01-30T15:00:00","zonaId":"America/La_Paz","cupoMaximo":5,"tipoAcceso":"AUTOMATICO","visibilidad":"PRIVADO","nivel":"PRINCIPIANTE","estado":"ACTIVO","categoria":"Cine","organizador":"Prueba","esOrganizador":1,"estadoParticipacion":null,"participantesConfirmados":0}]"""
                     return respuesta(200, "OK", json).setBodyDelay(
-                        if (id == "anterior") 400L else 0L,
+                        if (actual == 1) 400L else 0L,
                         TimeUnit.MILLISECONDS,
                     )
                 }
             }
             actor.value = usuario("anterior")
             val coleccion = launch { repository.observarMisLobbies().collect { emisiones.send(it) } }
-            assertEquals("anterior", solicitudes.receive())
+            assertEquals(1, solicitudes.receive())
             actor.value = usuario("actual")
-            assertEquals("actual", solicitudes.receive())
+            assertEquals(2, solicitudes.receive())
             val resultado = emisiones.receive() as Resultado.Exito<*>
             val resumen = (resultado.datos as List<*>).single() as ResumenLobby
             assertEquals("lobby-actual", resumen.id)

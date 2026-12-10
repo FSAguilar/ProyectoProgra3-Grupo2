@@ -7,6 +7,7 @@ import com.upb.vamospues.data.remote.vamospues.common.ApiData
 import com.upb.vamospues.data.remote.vamospues.common.ApiFailureKind
 import com.upb.vamospues.data.remote.vamospues.usuarios.UsuariosRemoteDataSource
 import com.upb.vamospues.model.DetalleLobbyRemoto
+import com.upb.vamospues.model.UsuarioAutenticado
 
 class DetalleLobbyEnsamblador(
     private val lobbyLecturas: LobbyLecturas,
@@ -16,8 +17,11 @@ class DetalleLobbyEnsamblador(
     suspend fun ensamblarDetalle(
         lobbyId: String,
         usuarioId: String,
+        identidad: UsuarioAutenticado? = null,
     ): ApiCallResult<DetalleLobbyRemoto> {
-        val resultadoLobby = lobbyLecturas.obtenerLobby(lobbyId, usuarioId)
+        val resultadoLobby = (lobbyLecturas as? com.upb.vamospues.data.remote.vamospues.lobbies.read.LobbyLecturasRemotas)
+            ?.obtenerLobby(lobbyId, usuarioId, identidad)
+            ?: lobbyLecturas.obtenerLobby(lobbyId, usuarioId)
         if (resultadoLobby !is ApiCallResult.Success) {
             return resultadoLobby
         }
@@ -32,7 +36,9 @@ class DetalleLobbyEnsamblador(
 
         val catId = resumen.categoriaId
         if (resumen.categoria == null && !catId.isNullOrBlank()) {
-            val resultadoCat = lobbyLecturas.obtenerCategoria(catId)
+            val resultadoCat = (lobbyLecturas as? com.upb.vamospues.data.remote.vamospues.lobbies.read.LobbyLecturasRemotas)
+                ?.obtenerCategoria(catId, identidad)
+                ?: lobbyLecturas.obtenerCategoria(catId)
             if (resultadoCat is ApiCallResult.Success) {
                 resumen = resumen.copy(
                     categoria = resultadoCat.data.payload?.nombre,

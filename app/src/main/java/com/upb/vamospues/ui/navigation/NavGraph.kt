@@ -32,11 +32,20 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.upb.vamospues.model.Usuario
 import com.upb.vamospues.ui.components.AuroraBackground
 import com.upb.vamospues.ui.theme.MyApplicationTheme
 
+/**
+ * Grafo protegido de la app. Con sesión real lo monta [AppRaiz] solo en `EstadoSesion.Activa`;
+ * [usuarioSesion] es el perfil privado validado y [onCerrarSesion] la salida de la cuenta.
+ * En modo demo se usa sin sesión y las pantallas toman sus datos de FakeData.
+ */
 @Composable
-fun NavGraph() {
+fun NavGraph(
+    usuarioSesion: Usuario? = null,
+    onCerrarSesion: (() -> Unit)? = null,
+) {
     val navController = rememberNavController()
     val entradaActual by navController.currentBackStackEntryAsState()
     val rutaActual = entradaActual?.destination?.route
@@ -109,7 +118,11 @@ fun NavGraph() {
                     },
                 )
                 chatGraph()
-                perfilGraph(onAdmin = { navController.navigate(Rutas.ADMIN) })
+                perfilGraph(
+                    onAdmin = { navController.navigate(Rutas.ADMIN) },
+                    usuarioSesion = usuarioSesion,
+                    onCerrarSesion = onCerrarSesion,
+                )
                 crearLobbyGraph(
                     onModeracion = { argumento ->
                         navController.navigate(Rutas.moderacion(argumento)) {
@@ -135,7 +148,7 @@ fun NavGraph() {
                     onVolver = { navController.navigateUp() },
                 )
                 checkInGraph(onVolver = { navController.navigateUp() })
-                adminGraph()
+                adminGraph(usuarioSesion = usuarioSesion)
             }
         }
     }

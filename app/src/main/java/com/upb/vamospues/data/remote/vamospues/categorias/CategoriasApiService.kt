@@ -1,6 +1,7 @@
 package com.upb.vamospues.data.remote.vamospues.categorias
 
 import com.upb.vamospues.data.remote.vamospues.common.ApiEnvelope
+import com.upb.vamospues.data.remote.vamospues.common.SolicitudAutenticada
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -27,4 +28,10 @@ interface CategoriasApiService {
     /** El cuerpo es opcional según OpenAPI; se envía sin cuerpo, igual que `eliminar-usuario`. */
     @POST("functions/eliminar-categoria")
     suspend fun eliminar(@Query("id") id: String): Response<ApiEnvelope<CategoriaDto>>
+
+    @POST("functions/vp2-get-categorias")
+    suspend fun listarAutenticado(@Body solicitud: SolicitudAutenticada<Map<String, String>>): Response<ApiEnvelope<List<CategoriaDto?>>>
+
+    @POST("functions/vp2-get-categoria")
+    suspend fun obtenerAutenticado(@Body solicitud: SolicitudAutenticada<Map<String, String>>): Response<ApiEnvelope<CategoriaDto>>
 }

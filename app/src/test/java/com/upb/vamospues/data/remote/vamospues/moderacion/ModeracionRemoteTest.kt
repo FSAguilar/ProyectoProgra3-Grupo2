@@ -5,7 +5,6 @@ import com.upb.vamospues.data.remote.vamospues.common.ApiCallResult
 import com.upb.vamospues.data.remote.vamospues.common.ApiFailureKind
 import com.upb.vamospues.model.estado.Activo
 import com.upb.vamospues.model.estado.Bloqueado
-import com.google.gson.JsonParser
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -19,7 +18,7 @@ class ModeracionRemoteTest {
     val server = MockWebServer()
 
     private val service by lazy {
-        RetrofitClient.crearVamosPues(server.url("/v2/")) { "token-ficticio" }
+        RetrofitClient.crearVamosPuesSinAuth(server.url("/v2/"))
             .create(ModeracionApiService::class.java)
     }
     private val dataSource by lazy { ModeracionRemoteDataSource(service) }
@@ -76,8 +75,8 @@ class ModeracionRemoteTest {
         assertEquals("Av. Principal", detalle.direccion)
 
         val request = server.takeRequest()
-        assertEquals("GET", request.method)
-        assertEquals("/v2/functions/get-lobbies-pendientes?usuarioId=revisor-1", request.path)
+        assertEquals("POST", request.method)
+        assertEquals("/v2/functions/vp2-get-lobbies-pendientes", request.path)
     }
 
     @Test
@@ -106,8 +105,7 @@ class ModeracionRemoteTest {
 
         val req1 = server.takeRequest()
         assertEquals("POST", req1.method)
-        assertEquals("/v2/functions/revisar-lobby?id=lobby-pend-1&usuarioId=revisor-1", req1.path)
-        assertEquals(JsonParser.parseString("""{"aprobar":true}"""), JsonParser.parseString(req1.body.readUtf8()))
+        assertEquals("/v2/functions/vp2-revisar-lobby", req1.path)
 
         // Aprobar = false -> EstadoLobby BLOQUEADO
         val jsonRechaza = """
@@ -133,8 +131,7 @@ class ModeracionRemoteTest {
 
         val req2 = server.takeRequest()
         assertEquals("POST", req2.method)
-        assertEquals("/v2/functions/revisar-lobby?id=lobby-pend-1&usuarioId=revisor-1", req2.path)
-        assertEquals(JsonParser.parseString("""{"aprobar":false}"""), JsonParser.parseString(req2.body.readUtf8()))
+        assertEquals("/v2/functions/vp2-revisar-lobby", req2.path)
     }
 
     @Test

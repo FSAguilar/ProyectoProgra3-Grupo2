@@ -1,23 +1,20 @@
 package com.upb.vamospues.data.remote.vamospues.lobbies.read
 
 import com.upb.vamospues.data.remote.vamospues.common.ApiEnvelope
+import com.upb.vamospues.data.remote.vamospues.common.SolicitudAutenticada
 import retrofit2.Response
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.POST
 import retrofit2.http.Query
 
-/**
- * Consultas de lobbies. Solo lectura: los comandos viven en `lobbies/write` (C).
- * `get-lobbies` y `get-lobbies-detalle` son administrativos; no se usan para Explorar
- * ni para recuperar datos privados.
- */
 interface LobbiesLecturaApiService {
     @GET("functions/get-lobbies")
     suspend fun listarLobbies(): Response<ApiEnvelope<List<LobbyDto?>>>
 
-    @GET("functions/get-lobby")
+    @POST("functions/vp2-get-lobby")
     suspend fun obtenerLobby(
-        @Query("id") id: String,
-        @Query("usuarioId") usuarioId: String,
+        @Body solicitud: SolicitudAutenticada<ObtenerLobbyDatosDto>,
     ): Response<ApiEnvelope<LobbyDetalleDto>>
 
     @GET("functions/get-lobbies-categoria")
@@ -29,10 +26,17 @@ interface LobbiesLecturaApiService {
     suspend fun listarDetalleAdministrativo(): Response<ApiEnvelope<List<LobbyAdministrativoDto?>>>
 
     @GET("functions/get-lobbies-publicos-activos")
-    suspend fun listarPublicosActivos(): Response<ApiEnvelope<List<LobbyPublicoDto?>>>
+    suspend fun listarPublicosActivosLegacy(): Response<ApiEnvelope<List<LobbyPublicoDto?>>>
 
-    @GET("functions/get-mis-lobbies")
+    @POST("functions/vp2-get-lobbies-publicos-activos")
+    suspend fun listarPublicosActivos(
+        @Body solicitud: SolicitudAutenticada<Map<String, String>>,
+    ): Response<ApiEnvelope<List<LobbyPublicoDto?>>>
+
+    @POST("functions/vp2-get-mis-lobbies")
     suspend fun listarMisLobbies(
-        @Query("usuarioId") usuarioId: String,
+        @Body solicitud: SolicitudAutenticada<Map<String, String>>,
     ): Response<ApiEnvelope<List<MisLobbyDto?>>>
 }
+
+data class ObtenerLobbyDatosDto(val id: String)
