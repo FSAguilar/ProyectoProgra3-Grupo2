@@ -6,7 +6,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.upb.vamospues.ui.navigation.AppRaiz
 import com.upb.vamospues.ui.navigation.NavGraph
+import com.upb.vamospues.ui.screens.auth.AuthViewModelDemo
 import com.upb.vamospues.ui.theme.MyApplicationTheme
 
 /** Tiempo mínimo que se muestra el logo al abrir la app (la demo carga al instante). */
@@ -31,7 +34,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             MyApplicationTheme {
-                NavGraph()
+                if (Config.MODO_DEMO) {
+                    // Demo sin red: sesión simulada en memoria para recorrer login, registro y salida.
+                    AppRaiz(auth = viewModel<AuthViewModelDemo>())
+                } else {
+                    // C5: conectar aquí AppRaiz(auth = <AuthViewModel de C2>) con su fábrica.
+                    NavGraph()
+                }
             }
         }
     }

@@ -18,6 +18,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.upb.vamospues.Config
 import com.upb.vamospues.data.FakeData
+import com.upb.vamospues.model.Usuario
 import com.upb.vamospues.model.enums.AccionModeracion
 import com.upb.vamospues.model.enums.EstadoReporte
 import com.upb.vamospues.model.moderacion.FiltroPalabrasProhibidas
@@ -37,13 +38,31 @@ private enum class VarianteAdmin(val etiqueta: String) {
     ERROR("Error"),
 }
 
-fun NavGraphBuilder.adminGraph() {
+/**
+ * Con sesión real, la cola de revisión solo se compone para un revisor o administrador activo; la
+ * comprobación vive en el destino, así que también cubre la navegación directa a [Rutas.ADMIN].
+ * Reportes y filtros siguen siendo solo demo: no se activan como funcionalidad real.
+ */
+fun NavGraphBuilder.adminGraph(usuarioSesion: Usuario? = null) {
     composable(Rutas.ADMIN) {
         if (!Config.modoDemoEnUi()) {
-            RevisionLocalDestino()
+            if (usuarioSesion?.puedeAccederRevision() == true) {
+                RevisionLocalDestino()
+            } else {
+                AccesoRevisionDenegado()
+            }
             return@composable
         }
         AdminDestino()
+    }
+}
+
+@Composable
+private fun AccesoRevisionDenegado() {
+    val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    DestinoProvisional("Sin acceso a la revisión") {
+        Text("Solo un revisor o administrador con la cuenta activa puede revisar publicaciones.")
+        TextButton(onClick = { backDispatcher?.onBackPressed() }) { Text("Volver") }
     }
 }
 
