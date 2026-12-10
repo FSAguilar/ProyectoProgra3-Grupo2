@@ -1,3 +1,4 @@
+import com.google.firebase.appdistribution.gradle.firebaseAppDistribution
 import java.util.Properties
 
 plugins {
@@ -6,6 +7,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
     alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.appdistribution)
 }
 
 val localProperties = Properties().apply {
@@ -58,6 +60,13 @@ android {
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+            }
+            // Solo declara la subida; no se ejecuta al compilar. Credenciales y correos
+            // quedan fuera del repositorio (ver docs/FIREBASE_APP_DISTRIBUTION.md).
+            firebaseAppDistribution {
+                artifactType = "APK"
+                groups = "vamospues-team"
+                releaseNotesFile = rootProject.file("distribution/release-notes.txt").path
             }
         }
     }
