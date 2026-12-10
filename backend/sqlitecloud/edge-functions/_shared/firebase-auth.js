@@ -1,83 +1,110 @@
-// Shared source. Run scripts/build-functions.js before pasting a function into SQLite Cloud.
 const FIREBASE_PROJECT = "vamospues-7f22f";
 const FIREBASE_ISSUER = `https://securetoken.google.com/${FIREBASE_PROJECT}`;
 const GOOGLE_KEYS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+const SIGNATURE_ALGORITHM = "RSASSA-PKCS1-v1_5";
 const MAX_BODY = 32 * 1024;
-let cachedKeys = null;
-let cachedKeysUntil = 0;
+let keysCache;
+let keysRequest;
 
-function b64url(value) {
-    const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((value.length + 3) % 4);
-    return Uint8Array.from(atob(padded), c => c.charCodeAt(0));
+function vp2Result(status, code, message, payload = null) {
+    return { status, data: { success: status >= 200 && status < 300, code, message, payload } };
 }
 
-function jsonPart(value) {
-    try { return JSON.parse(new TextDecoder().decode(b64url(value))); }
-    catch (_) { return null; }
+function vp2Object(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function fail(status, code, message) {
-    return { status, data: { success: false, code, message, payload: null } };
+function decodeBase64Url(value) {
+    if (!/^[A-Za-z0-9_-]+$/.test(value) || value.length % 4 === 1) throw new Error("Invalid base64url");
+    const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4);
+    return Uint8Array.from(atob(padded), character => character.charCodeAt(0));
 }
 
-function ok(status, code, message, payload) {
-    return { status, data: { success: true, code, message, payload } };
+async function fetchKeys() {
+    const response = await fetch(GOOGLE_KEYS_URL, { redirect: "error" });
+    if (!response.ok) throw new Error("Keys unavailable");
+    const body = await response.json();
+    if (!Array.isArray(body?.keys)) throw new Error("Invalid key set");
+    const keys = new Map();
+    for (const jwk of body.keys) {
+        if (jwk?.kty === "RSA" && typeof jwk.kid === "string" && jwk.kid &&
+            typeof jwk.n === "string" && typeof jwk.e === "string" &&
+            (!jwk.alg || jwk.alg === "RS256") && (!jwk.use || jwk.use === "sig")) {
+            keys.set(jwk.kid, jwk);
+        }
+    }
+    if (keys.size === 0) throw new Error("Empty key set");
+    const control = response.headers.get("cache-control") || "";
+    const maxAge = Number(control.match(/(?:^|,)\s*max-age=(\d+)/i)?.[1] ?? 0);
+    const age = Number(response.headers.get("age") || 0);
+    const seconds = /\bno-(?:store|cache)\b/i.test(control)
+        ? 0 : Math.min(86400, Math.max(0, maxAge - age));
+    keysCache = { keys, expires: Date.now() + seconds * 1000 };
+    return keys;
 }
 
 async function publicKeys() {
-    const now = Date.now();
-    if (cachedKeys && cachedKeysUntil > now) return cachedKeys;
-    let response;
-    try { response = await fetch(GOOGLE_KEYS_URL); }
-    catch (_) { throw new Error("KEYS_UNAVAILABLE"); }
-    if (!response.ok) throw new Error("KEYS_UNAVAILABLE");
-    let body;
-    try { body = await response.json(); } catch (_) { throw new Error("KEYS_UNAVAILABLE"); }
-    const maxAge = Number((response.headers.get("cache-control") || "").match(/max-age=(\d+)/i)?.[1] || 300);
-    cachedKeys = body;
-    cachedKeysUntil = now + Math.min(Math.max(maxAge, 60), 86400) * 1000;
-    return body;
+    if (keysCache?.expires > Date.now()) return keysCache.keys;
+    keysRequest ??= fetchKeys().finally(() => { keysRequest = undefined; });
+    return keysRequest;
 }
 
-async function verifyJwt(token) {
-    const pieces = typeof token === "string" ? token.split(".") : [];
-    if (pieces.length !== 3) return null;
-    const header = jsonPart(pieces[0]);
-    const claims = jsonPart(pieces[1]);
-    if (!header || !claims || header.alg !== "RS256" || typeof header.kid !== "string") return null;
-    if (claims.aud !== FIREBASE_PROJECT || claims.iss !== FIREBASE_ISSUER || typeof claims.sub !== "string" || claims.sub.length > 128) return null;
-    const now = Math.floor(Date.now() / 1000);
-    if (!Number.isInteger(claims.exp) || claims.exp <= now || !Number.isInteger(claims.iat) || claims.iat > now + 60) return null;
-    if (!Number.isInteger(claims.auth_time) || claims.auth_time > now + 60 || claims.auth_time > claims.iat) return null;
-    if (claims.email !== undefined && (typeof claims.email !== "string" || claims.email.length > 320)) return null;
-    if (claims.email_verified !== true) return null;
-    const keys = await publicKeys();
-    const jwk = keys[header.kid];
-    if (!jwk) return null;
-    let key;
+async function verifyFirebaseToken(token) {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    let header, claims, signature;
     try {
-        key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
-        const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64url(pieces[2]), new TextEncoder().encode(`${pieces[0]}.${pieces[1]}`));
-        return valid ? claims : null;
-    } catch (_) { return null; }
+        const decoder = new TextDecoder("utf-8", { fatal: true });
+        header = JSON.parse(decoder.decode(decodeBase64Url(parts[0])));
+        claims = JSON.parse(decoder.decode(decodeBase64Url(parts[1])));
+        signature = decodeBase64Url(parts[2]);
+    } catch (_) {
+        return null;
+    }
+    const now = Math.floor(Date.now() / 1000);
+    if (!vp2Object(header) || header.alg !== "RS256" || typeof header.kid !== "string" ||
+        !header.kid || header.kid.length > 128 || Object.hasOwn(header, "crit") ||
+        Object.hasOwn(header, "b64") || !vp2Object(claims) ||
+        claims.aud !== FIREBASE_PROJECT || claims.iss !== FIREBASE_ISSUER ||
+        typeof claims.sub !== "string" || !claims.sub.trim() || claims.sub.length > 128 ||
+        !Number.isSafeInteger(claims.exp) || claims.exp <= now ||
+        !Number.isSafeInteger(claims.iat) || claims.iat <= 0 || claims.iat > now ||
+        !Number.isSafeInteger(claims.auth_time) || claims.auth_time <= 0 || claims.auth_time > claims.iat) {
+        return null;
+    }
+    const jwk = (await publicKeys()).get(header.kid);
+    if (!jwk || signature.length !== decodeBase64Url(jwk.n).length) return null;
+    const key = await crypto.subtle.importKey("jwk", jwk, { name: SIGNATURE_ALGORITHM, hash: "SHA-256" }, false, ["verify"]);
+    const signed = new TextEncoder().encode(`${parts[0]}.${parts[1]}`);
+    return await crypto.subtle.verify(SIGNATURE_ALGORITHM, key, signature, signed) ? claims : null;
 }
 
 async function authenticate(request) {
-    if (request?.method && request.method !== "POST") return { response: fail(405, "METHOD_NOT_ALLOWED", "Use POST") };
-    const body = request?.data;
-    if (!body || typeof body !== "object" || Array.isArray(body) || !Object.prototype.hasOwnProperty.call(body, "datos")) {
-        return { response: fail(400, "INVALID_DATA", "datos es obligatorio") };
+    if (request?.method !== "POST") {
+        return { error: vp2Result(405, "METHOD_NOT_ALLOWED", "Use POST") };
+    }
+    const body = request.data;
+    if (!vp2Object(body) || !Object.hasOwn(body, "datos") || !vp2Object(body.datos)) {
+        return { error: vp2Result(400, "INVALID_DATA", "datos debe ser un objeto JSON") };
     }
     let raw;
-    try { raw = JSON.stringify(body); } catch (_) { return { response: fail(400, "INVALID_DATA", "JSON inválido") }; }
-    if (raw.length > MAX_BODY) return { response: fail(413, "PAYLOAD_TOO_LARGE", "Solicitud demasiado grande") };
-    if (!body.firebaseToken || typeof body.firebaseToken !== "string") return { response: fail(401, "UNAUTHENTICATED", "Token requerido") };
+    try { raw = JSON.stringify(body); }
+    catch (_) { return { error: vp2Result(400, "INVALID_DATA", "JSON inválido") }; }
+    if (new TextEncoder().encode(raw).length > MAX_BODY) {
+        return { error: vp2Result(413, "PAYLOAD_TOO_LARGE", "Solicitud demasiado grande") };
+    }
+    if (!Object.hasOwn(body, "firebaseToken") || typeof body.firebaseToken !== "string" || !body.firebaseToken) {
+        return { error: vp2Result(401, "UNAUTHENTICATED", "Token requerido") };
+    }
     let claims;
-    try { claims = await verifyJwt(body.firebaseToken); }
-    catch (error) { if (error.message === "KEYS_UNAVAILABLE") return { response: fail(503, "AUTH_INFRASTRUCTURE", "Verificación temporalmente no disponible") }; throw error; }
-    if (!claims) return { response: fail(401, "UNAUTHENTICATED", "Token inválido") };
-    return { claims, datos: body.datos };
+    try { claims = await verifyFirebaseToken(body.firebaseToken); }
+    catch (_) {
+        return { error: vp2Result(503, "AUTH_INFRASTRUCTURE", "Verificación temporalmente no disponible") };
+    }
+    if (!claims) return { error: vp2Result(401, "UNAUTHENTICATED", "Token inválido") };
+    const email = typeof claims.email === "string" ? claims.email.trim() : "";
+    if (claims.email_verified !== true || !email || email.length > 320) {
+        return { error: vp2Result(403, "EMAIL_NOT_VERIFIED", "Se requiere un correo verificado") };
+    }
+    return { uid: claims.sub, email: email.toLowerCase(), datos: body.datos };
 }
-
-function validName(value) { return typeof value === "string" && value.trim().length >= 2 && value.trim().length <= 80; }
-function emailOf(claims) { return typeof claims.email === "string" ? claims.email.trim().toLowerCase() : ""; }
