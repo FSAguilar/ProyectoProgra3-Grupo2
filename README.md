@@ -1,4 +1,4 @@
-# VamosPues · v0.2.0
+# VamosPues · v0.2.5
 
 <img src="app/src/main/ic_launcher-playstore.png" alt="Logo de VamosPues" width="128" />
 
@@ -135,6 +135,14 @@ app/
 
    Mantén ese archivo fuera de Git. Las claves auxiliares de Geoapify y Calendarific se incorporan a `BuildConfig` y se pueden extraer del APK.
 4. Compila con `./gradlew assembleDebug` en macOS o Linux, o con `.\gradlew.bat assembleDebug` en Windows. Para instalar y abrir la app desde Android Studio, ejecuta la configuración `app`.
+
+## Firma y entrega de release
+
+Configura `keystore.properties` en la raíz a partir de [la plantilla](keystore.properties.example). Usa el keystore oficial custodiado por el equipo y guarda el archivo de propiedades, la llave y sus contraseñas en almacenamiento privado. Debug compila sin estas credenciales.
+
+En Windows, ejecuta `.\gradlew.bat :app:bundleRelease` para entregar el AAB al docente y `.\gradlew.bat :app:assembleRelease` para preparar el APK de Firebase App Distribution. Verifica el AAB con `jarsigner` y `keytool`, y el APK con `apksigner`. Ambos deben tener la misma huella SHA-256 que el certificado oficial.
+
+Para actualizar, conserva la llave y el `applicationId`, incrementa `versionCode` y vuelve a verificar los artefactos. Consulta la [guía de firma](docs/RELEASE_SIGNING.md) para los comandos y la [guía de distribución](docs/FIREBASE_APP_DISTRIBUTION.md) para los pasos de Firebase Console.
 
 ## Modo normal y modo demo
 
