@@ -1,0 +1,3 @@
+VamosPues v0.2.5 (código 2) — Lanzamiento académico.
+Distribución privada mediante Firebase App Distribution. APK release firmado para probar autenticación, organización de encuentros, lobbies, servicios REST, persistencia local y remota y QR.
+Requiere Android 7.0 o superior. Destinado al equipo y al docente para evaluación académica.

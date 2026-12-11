@@ -1,14 +1,975 @@
 openapi: 3.0.3
 info:
   title: VamosPues API
-  version: 0.3.0
-  description: API de VamosPues
+  version: 0.5.0
+  description: API de VamosPues. Las rutas vp2 reciben un ID token en el JSON y exigen correo verificado. Los parámetros query y campos de actor del cliente se ignoran en vp2.
 servers:
 - url: https://cwey99ozok.g1.gateway.sqlite.cloud/v2
   description: SQLite Cloud (gateway del proyecto)
 security:
 - BearerAuth: []
 paths:
+  /functions/vp2-me:
+    post:
+      security: []
+      tags: [Autenticación]
+      summary: Obtener perfil propio autenticado
+      operationId: vp2_me
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AuthenticatedRequest'}
+            example: {firebaseToken: ID_TOKEN, datos: {}}
+      responses:
+        '200': {$ref: '#/components/responses/ProfileResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '404': {$ref: '#/components/responses/ProfileNotFound'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-crear-mi-perfil:
+    post:
+      security: []
+      tags: [Autenticación]
+      summary: Crear idempotentemente el perfil propio
+      operationId: vp2_crear_mi_perfil
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProfileWriteRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/ProfileResponse'}
+        '201': {$ref: '#/components/responses/ProfileResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-actualizar-mi-perfil:
+    post:
+      security: []
+      tags: [Autenticación]
+      summary: Actualizar nombre del perfil propio
+      operationId: vp2_actualizar_mi_perfil
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ProfileWriteRequest'}
+      responses:
+        '200': {$ref: '#/components/responses/UpdatedProfileResponse'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '404': {$ref: '#/components/responses/ProfileNotFound'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-get-categorias:
+    post:
+      security: []
+      tags: [Categorías]
+      summary: Listar categorías
+      operationId: vp2_get_categorias
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    example: {}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          type: array
+                          items: {$ref: '#/components/schemas/Categoria'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-get-categoria:
+    post:
+      security: []
+      tags: [Categorías]
+      summary: Obtener categoría
+      operationId: vp2_get_categoria
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          $ref: '#/components/schemas/Categoria'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-crear-categoria:
+    post:
+      security: []
+      tags: [Categorías]
+      summary: Crear categoría como administrador
+      operationId: vp2_crear_categoria
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [id, nombre, requiereVerificacionEdad]
+                    properties:
+                      id: {type: string, minLength: 1}
+                      nombre: {type: string, minLength: 1}
+                      requiereVerificacionEdad: {type: integer, enum: [0, 1]}
+      responses:
+        '201':
+          description: Registro creado.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          $ref: '#/components/schemas/Categoria'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '409': {$ref: '#/components/responses/Vp2Conflict'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-actualizar-categoria:
+    post:
+      security: []
+      tags: [Categorías]
+      summary: Actualizar categoría como administrador
+      operationId: vp2_actualizar_categoria
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [id, nombre, requiereVerificacionEdad]
+                    properties:
+                      id: {type: string, minLength: 1}
+                      nombre: {type: string, minLength: 1}
+                      requiereVerificacionEdad: {type: integer, enum: [0, 1]}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          $ref: '#/components/schemas/Categoria'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '409': {$ref: '#/components/responses/Vp2Conflict'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-eliminar-categoria:
+    post:
+      security: []
+      tags: [Categorías]
+      summary: Eliminar categoría sin lobbies asociados como administrador
+      operationId: vp2_eliminar_categoria
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          $ref: '#/components/schemas/Categoria'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '409': {$ref: '#/components/responses/Vp2Conflict'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-get-lobbies-publicos-activos:
+    post:
+      security: []
+      tags: [Lobbies]
+      summary: Listar lobbies públicos activos
+      operationId: vp2_get_lobbies_publicos_activos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    example: {}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          type: array
+                          items: {$ref: '#/components/schemas/LobbyPublico'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-get-lobbies-categoria:
+    post:
+      security: []
+      tags: [Lobbies]
+      summary: Listar lobbies públicos activos de una categoría
+      operationId: vp2_get_lobbies_categoria
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [categoriaId]
+                    properties:
+                      categoriaId: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          type: array
+                          items: {$ref: '#/components/schemas/LobbyCategoria'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-get-lobbies-detalle:
+    post:
+      security: []
+      tags: [Lobbies]
+      summary: Listar detalle administrativo
+      operationId: vp2_get_lobbies_detalle
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    example: {}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          type: array
+                          items: {$ref: '#/components/schemas/LobbyAdministrativo'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-get-lobby:
+    post:
+      security: []
+      tags: [Lobbies]
+      summary: Obtener un lobby visible para la cuenta
+      operationId: vp2_get_lobby
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          $ref: '#/components/schemas/LobbyDetalle'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-get-mis-lobbies:
+    post:
+      security: []
+      tags: [Lobbies]
+      summary: Listar lobbies propios y participaciones de la cuenta
+      operationId: vp2_get_mis_lobbies
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    example: {}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          type: array
+                          items: {$ref: '#/components/schemas/MisLobby'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-crear-lobby:
+    post:
+      security: []
+      tags: [Lobbies]
+      summary: Crear un lobby pendiente de moderación
+      operationId: vp2_crear_lobby
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [categoriaId, titulo, descripcion, fechaHora, zonaId, cupoMaximo, tipoAcceso, visibilidad, nivel, latitud, longitud, nombreLugar]
+                    properties:
+                      categoriaId: {type: string, minLength: 1}
+                      titulo: {type: string, minLength: 1}
+                      descripcion: {type: string, minLength: 1}
+                      fechaHora: {type: string, minLength: 1}
+                      zonaId: {type: string, enum: [America/La_Paz]}
+                      cupoMaximo: {type: integer, minimum: 1}
+                      tipoAcceso: {type: string, enum: [AUTOMATICO, CON_APROBACION]}
+                      visibilidad: {type: string, enum: [PUBLICO, PRIVADO]}
+                      nivel: {type: string, enum: [PRINCIPIANTE, AVANZADO]}
+                      latitud: {type: number, minimum: -90, maximum: 90}
+                      longitud: {type: number, minimum: -180, maximum: 180}
+                      nombreLugar: {type: string, minLength: 1}
+                      direccion: {type: string, nullable: true}
+                      referencia: {type: string, nullable: true}
+      responses:
+        '201':
+          description: Registro creado.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          $ref: '#/components/schemas/LobbyCreado'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '422': {$ref: '#/components/responses/Vp2Date'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-actualizar-lobby:
+    post:
+      security: []
+      tags: [Lobbies]
+      summary: Actualizar un lobby propio y conservar ubicación y fecha omitidas
+      operationId: vp2_actualizar_lobby
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [id, categoriaId, titulo, descripcion, cupoMaximo, tipoAcceso, visibilidad, nivel]
+                    properties:
+                      id: {type: string, minLength: 1}
+                      categoriaId: {type: string, minLength: 1}
+                      titulo: {type: string, minLength: 1}
+                      descripcion: {type: string, minLength: 1}
+                      cupoMaximo: {type: integer, minimum: 1}
+                      tipoAcceso: {type: string, enum: [AUTOMATICO, CON_APROBACION]}
+                      visibilidad: {type: string, enum: [PUBLICO, PRIVADO]}
+                      nivel: {type: string, enum: [PRINCIPIANTE, AVANZADO]}
+                      fechaHora: {type: string, minLength: 1}
+                      zonaId: {type: string, enum: [America/La_Paz]}
+                      latitud: {type: number, minimum: -90, maximum: 90}
+                      longitud: {type: number, minimum: -180, maximum: 180}
+                      nombreLugar: {type: string, minLength: 1}
+                      direccion: {type: string, nullable: true}
+                      referencia: {type: string, nullable: true}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          $ref: '#/components/schemas/LobbyActualizado'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '409': {$ref: '#/components/responses/Vp2Conflict'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '422': {$ref: '#/components/responses/Vp2Date'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-eliminar-lobby:
+    post:
+      security: []
+      tags: [Lobbies]
+      summary: Eliminar un lobby propio sin participaciones
+      operationId: vp2_eliminar_lobby
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          $ref: '#/components/schemas/LobbyEliminado'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '409': {$ref: '#/components/responses/Vp2Conflict'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-get-lobbies-pendientes:
+    post:
+      security: []
+      tags: [Moderación]
+      summary: Listar cola para revisor o administrador
+      operationId: vp2_get_lobbies_pendientes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    example: {}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          type: array
+                          items: {$ref: '#/components/schemas/LobbyPendiente'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-revisar-lobby:
+    post:
+      security: []
+      tags: [Moderación]
+      summary: Aprobar o bloquear un lobby pendiente
+      operationId: vp2_revisar_lobby
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [id, aprobar]
+                    properties:
+                      id: {type: string, minLength: 1}
+                      aprobar: {type: boolean}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          $ref: '#/components/schemas/LobbyRevisado'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '409': {$ref: '#/components/responses/Vp2Conflict'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-get-participaciones:
+    post:
+      security: []
+      tags: [Participaciones]
+      summary: Leer las participaciones visibles para la cuenta
+      operationId: vp2_get_participaciones
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [lobbyId]
+                    properties:
+                      lobbyId: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          type: array
+                          items: {$ref: '#/components/schemas/ParticipacionDetalle'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-crear-participacion:
+    post:
+      security: []
+      tags: [Participaciones]
+      summary: Inscribirse o reactivar una participación cancelada
+      operationId: vp2_crear_participacion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [lobbyId]
+                    properties:
+                      lobbyId: {type: string, minLength: 1}
+                      codigoInvitacion: {type: string, nullable: true}
+      responses:
+        '201':
+          description: Registro creado.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          $ref: '#/components/schemas/Participacion'
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          $ref: '#/components/schemas/Participacion'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '409': {$ref: '#/components/responses/Vp2Conflict'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '422': {$ref: '#/components/responses/Vp2Date'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-actualizar-participacion:
+    post:
+      security: []
+      tags: [Participaciones]
+      summary: Cancelar una participación propia pendiente o confirmada
+      operationId: vp2_actualizar_participacion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [lobbyId]
+                    properties:
+                      lobbyId: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          $ref: '#/components/schemas/Participacion'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '409': {$ref: '#/components/responses/Vp2Conflict'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-eliminar-participacion:
+    post:
+      security: []
+      tags: [Participaciones]
+      summary: Borrar una participación propia previamente cancelada
+      operationId: vp2_eliminar_participacion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [lobbyId]
+                    properties:
+                      lobbyId: {type: string, minLength: 1}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          $ref: '#/components/schemas/Participacion'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '409': {$ref: '#/components/responses/Vp2Conflict'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-resolver-solicitud:
+    post:
+      security: []
+      tags: [Participaciones]
+      summary: Resolver como organizador una solicitud pendiente
+      operationId: vp2_resolver_solicitud
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [lobbyId, participanteId, aprobar]
+                    properties:
+                      lobbyId: {type: string, minLength: 1}
+                      participanteId: {type: string, minLength: 1}
+                      aprobar: {type: boolean}
+      responses:
+        '200':
+          description: Operación exitosa.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload:
+                          $ref: '#/components/schemas/Participacion'
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '409': {$ref: '#/components/responses/Vp2Conflict'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '422': {$ref: '#/components/responses/Vp2Date'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
   /functions/get-lobbies:
     get:
       tags:
@@ -5049,8 +6010,123 @@ components:
     BearerAuth:
       type: http
       scheme: bearer
-      description: Clave privada SQLite Cloud, sin incluirla en el documento.
+      description: Credencial del gateway para rutas legacy. Las rutas vp2 declaran su autenticación en el cuerpo JSON.
+  responses:
+    BadRequest:
+      description: Datos inválidos.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Vp2Envelope'}
+    Unauthorized:
+      description: Token ausente, inválido, expirado o de otro proyecto.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Vp2Envelope'}
+    ProfileNotFound:
+      description: Perfil propio inexistente.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Vp2Envelope'}
+    AuthUnavailable:
+      description: Verificación de Firebase o persistencia temporalmente indisponible.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Vp2Envelope'}
+    Vp2Forbidden:
+      description: Correo sin verificar, cuenta restringida o permiso insuficiente.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Vp2Envelope'}
+    Vp2NotFound:
+      description: Perfil, recurso o proyección visible inexistente.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Vp2Envelope'}
+    Vp2Method:
+      description: Método distinto de POST o método no expuesto por el gateway.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Vp2Envelope'}
+    Vp2Conflict:
+      description: Estado, cupo o dependencia en conflicto.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Vp2Envelope'}
+    Vp2Size:
+      description: El cuerpo supera 32 KiB UTF-8.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Vp2Envelope'}
+    Vp2Date:
+      description: Fecha inválida o vencida.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Vp2Envelope'}
+    ProfileResponse:
+      description: Perfil privado.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/EnvelopeProfile'}
+    UpdatedProfileResponse:
+      description: Perfil actualizado.
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/EnvelopeProfile'}
   schemas:
+    Vp2Envelope:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [success, code, message, payload]
+          properties:
+            success: {type: boolean}
+            code: {type: string}
+            message: {type: string}
+            payload: {nullable: true}
+    AuthenticatedRequest:
+      type: object
+      required: [firebaseToken, datos]
+      additionalProperties: false
+      properties:
+        firebaseToken: {type: string, description: ID token de Firebase con correo verificado. No registrar ni persistir.}
+        datos: {type: object, additionalProperties: true}
+    ProfileWriteRequest:
+      type: object
+      required: [firebaseToken, datos]
+      additionalProperties: false
+      properties:
+        firebaseToken: {type: string}
+        datos:
+          type: object
+          required: [nombre]
+          additionalProperties: false
+          properties:
+            nombre: {type: string, minLength: 2, maxLength: 80}
+    EnvelopeProfile:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [success, code, message, payload]
+          properties:
+            success: {type: boolean}
+            code: {type: string}
+            message: {type: string}
+            payload: {$ref: '#/components/schemas/PrivateProfile'}
+    PrivateProfile:
+      type: object
+      required: [id, nombre, email, reputacionKarma, estado, rol]
+      additionalProperties: false
+      properties:
+        id: {type: string}
+        nombre: {type: string}
+        email: {type: string, format: email}
+        reputacionKarma: {type: integer}
+        estado: {type: string, enum: [ACTIVA, SUSPENDIDA, BANEADA]}
+        rol: {type: string, enum: [USUARIO, REVISOR, ADMINISTRADOR]}
     Categoria:
       type: object
       required:

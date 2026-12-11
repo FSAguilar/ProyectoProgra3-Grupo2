@@ -6,8 +6,6 @@
    See https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <!-- Las bases locales contienen cachés y datos de perfil; el backend es la autoridad. -->
+    <exclude domain="database" path="." />
 </full-backup-content>

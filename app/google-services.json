@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "268063682588",
+    "project_id": "vamospues-7f22f",
+    "storage_bucket": "vamospues-7f22f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:268063682588:android:fe6db90e489d328747afd9",
+        "android_client_info": {
+          "package_name": "com.upb.vamospues"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAwEMTGz2ps0QKJTOtsZQX4w3ASMPxN6Ow"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -7,9 +7,9 @@ Referencia histórica P-00 · Base inspeccionada `5ff02d5`. Las firmas de infrae
 - AGP 9.5.1 con Kotlin integrado 2.2.10, Compose Compiler 2.2.10 y wrapper Gradle 9.6.0. Se conserva la configuración de Kotlin integrado.
 - Retrofit y Gson Converter 3.0.0, OkHttp y MockWebServer 4.12.0, Room 2.8.4, Lifecycle 2.9.4 y Coroutines 1.10.2. Room Compiler entra por KSP 2.3.9, que registra sus fuentes con Kotlin integrado. Room Testing está en `androidTest`. MockWebServer y Coroutines Test están en `test`.
 - El plugin `androidx.room` exporta a `app/schemas`. Cada equipo entrega el JSON generado de su base, con `version = 1` y `exportSchema = true`. Usar migraciones explícitas al cambiar un esquema publicado.
-- `com.example.vamospues.data.remote.RetrofitClient.crear(baseUrl: String): Retrofit`. Cada módulo conserva su instancia de servicio con `RetrofitClient.crear(BASE_URL).create(Service::class.java)`. Retrofit requiere barra final en la URL base. OkHttp comparte cliente y no registra peticiones.
-- `com.example.vamospues.util.Resultado<out T>`, `Resultado.Exito<T>(datos: T)` y `Resultado.Error(mensaje: String)`.
-- `com.example.vamospues.BuildConfig.GEOAPIFY_API_KEY: String` y `CALENDARIFIC_API_KEY: String`, leídas del `local.properties` ignorado por Git. Valor ausente o en blanco produce cadena vacía. El repositorio detecta ausencia antes de llamar al proveedor. BuildConfig queda en el APK. Solo usar credenciales autorizadas para uso público en clientes y nunca registrar URLs con claves.
+- `com.upb.vamospues.data.remote.RetrofitClient.crear(baseUrl: String): Retrofit`. Cada módulo conserva su instancia de servicio con `RetrofitClient.crear(BASE_URL).create(Service::class.java)`. Retrofit requiere barra final en la URL base. OkHttp comparte cliente y no registra peticiones.
+- `com.upb.vamospues.util.Resultado<out T>`, `Resultado.Exito<T>(datos: T)` y `Resultado.Error(mensaje: String)`.
+- `com.upb.vamospues.BuildConfig.GEOAPIFY_API_KEY: String` y `CALENDARIFIC_API_KEY: String`, leídas del `local.properties` ignorado por Git. Valor ausente o en blanco produce cadena vacía. El repositorio detecta ausencia antes de llamar al proveedor. BuildConfig queda en el APK. Solo usar credenciales autorizadas para uso público en clientes y nunca registrar URLs con claves.
 - `Config.MODO_DEMO: Boolean` es falso por defecto. `MODO_DEMO=true` en `local.properties` habilita únicamente debug. El método `@Composable fun modoDemoEnUi(): Boolean` de `Config` también habilita previews de debug. Release queda siempre en falso. Cada flujo debe elegir repositorio o fixtures antes de crear su estado y aislar callbacks demo de Room y HTTP. Los grafos y pantallas actuales aún requieren esa migración, incluso con el selector oculto. Los filtros de categoría y radio siguen disponibles en normal.
 
 Ejemplo de entradas opcionales en el `local.properties` de la raíz:
@@ -24,13 +24,13 @@ CALENDARIFIC_API_KEY=
 
 Tras COR-01, se han unificado contratos duplicados y reorganizado la estructura de archivos por responsabilidades:
 - `data/lobbies/SolicitudCrearLobby.kt`: Declaración única de la solicitud de creación de lobby (independiente de constantes internas de Room, con zona por defecto `ZoneId.of("America/La_Paz")`).
-- `data/lobbies/LobbiesRepository.kt`: Interfaz del repositorio de lobbies (`com.example.vamospues.data.lobbies`).
-- `data/lobbies/IdentidadLocal.kt`: Contrato de identidad local (`com.example.vamospues.data.lobbies`).
-- `data/lobbies/AutoridadModeracionLocal.kt`: Contrato de autorización local (`com.example.vamospues.data.lobbies`).
-- `data/lobbies/AutoridadModeracionPorRol.kt`: Implementación provisional de autorización local (`com.example.vamospues.data.lobbies`).
-- `data/local/lobby/IdentidadLocalDao.kt`: Implementación de identidad local basada en Room (`com.example.vamospues.data.local.lobby`).
-- `ui/screens/detalle/EventoParticipacion.kt`: Eventos de participación utilizados por la capa de presentación (`com.example.vamospues.ui.screens.detalle`).
-- `data/mappers/LobbyMappers.kt`: Mappers de lobbies y rehidratación de Room a modelos de dominio (`com.example.vamospues.data.mappers`).
+- `data/lobbies/LobbiesRepository.kt`: Interfaz del repositorio de lobbies (`com.upb.vamospues.data.lobbies`).
+- `data/lobbies/IdentidadLocal.kt`: Contrato de identidad local (`com.upb.vamospues.data.lobbies`).
+- `data/lobbies/AutoridadModeracionLocal.kt`: Contrato de autorización local (`com.upb.vamospues.data.lobbies`).
+- `data/lobbies/AutoridadModeracionPorRol.kt`: Implementación provisional de autorización local (`com.upb.vamospues.data.lobbies`).
+- `data/local/lobby/IdentidadLocalDao.kt`: Implementación de identidad local basada en Room (`com.upb.vamospues.data.local.lobby`).
+- `ui/screens/detalle/EventoParticipacion.kt`: Eventos de participación utilizados por la capa de presentación (`com.upb.vamospues.ui.screens.detalle`).
+- `data/mappers/LobbyMappers.kt`: Mappers de lobbies y rehidratación de Room a modelos de dominio (`com.upb.vamospues.data.mappers`).
 - Se eliminó `data/lobbies/LobbiesContratos.kt`.
 
 ## Dominio y persistencia principal

@@ -1,3 +1,4 @@
+import com.google.firebase.appdistribution.gradle.firebaseAppDistribution
 import java.util.Properties
 
 plugins {
@@ -5,11 +6,59 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
     alias(libs.plugins.room)
+    alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.appdistribution)
 }
 
 val localProperties = Properties().apply {
     val contents = providers.fileContents(rootProject.layout.projectDirectory.file("local.properties"))
     contents.asBytes.orNull?.inputStream()?.use { load(it) }
+}
+
+val releaseProperties = Properties()
+val releasePropertiesError = try {
+    val contents = providers.fileContents(rootProject.layout.projectDirectory.file("keystore.properties"))
+    val bytes = contents.asBytes.orNull
+    if (bytes == null) {
+        "Falta keystore.properties en la raíz del proyecto."
+    } else {
+        bytes.inputStream().use { releaseProperties.load(it) }
+        null
+    }
+} catch (_: java.io.IOException) {
+    "No se pudo leer keystore.properties."
+} catch (_: IllegalArgumentException) {
+    "El formato de keystore.properties no es válido."
+}
+
+val requiredSigningKeys = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+val missingSigningKeys = requiredSigningKeys.filter { releaseProperties.getProperty(it).isNullOrBlank() }
+val releaseKeystore = releaseProperties.getProperty("storeFile")
+    ?.takeIf { it.isNotBlank() }
+    ?.let { rootProject.file(it) }
+val releaseSigningError = when {
+    releasePropertiesError != null -> releasePropertiesError
+    missingSigningKeys.isNotEmpty() -> "Faltan propiedades de firma: ${missingSigningKeys.joinToString()}."
+    releaseKeystore?.isFile != true -> "El keystore indicado en storeFile no existe o no es un archivo."
+    else -> null
+}
+
+val checkReleaseSigning = tasks.register("checkReleaseSigning") {
+    val error = releaseSigningError
+    val keystore = releaseKeystore
+    doLast {
+        if (error != null) throw GradleException(error)
+        if (keystore?.isFile != true) {
+            throw GradleException("El keystore indicado en storeFile no existe o no es un archivo.")
+        }
+    }
+}
+
+// Comprueba las credenciales antes de que AGP empaquete el APK o firme el AAB.
+tasks.configureEach {
+    if (name in setOf("validateSigningRelease", "packageRelease", "signReleaseBundle")) {
+        dependsOn(checkReleaseSigning)
+    }
 }
 
 fun Properties.apiKey(name: String): String = getProperty(name, "").trim().buildConfigString()
@@ -30,22 +79,33 @@ fun String.buildConfigString(): String = buildString {
 }
 
 android {
-    namespace = "com.example.vamospues"
+    namespace = "com.upb.vamospues"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.example.vamospues"
+        applicationId = "com.upb.vamospues"
         minSdk = 24
         targetSdk = 37
         versionCode = 2
-        versionName = "0.2.0"
+        versionName = "0.2.5"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "MODO_DEMO", "false")
         buildConfigField("String", "GEOAPIFY_API_KEY", localProperties.apiKey("GEOAPIFY_API_KEY"))
         buildConfigField("String", "CALENDARIFIC_API_KEY", localProperties.apiKey("CALENDARIFIC_API_KEY"))
+    }
+
+    signingConfigs {
+        create("release") {
+            if (releaseSigningError == null) {
+                storeFile = releaseKeystore
+                storePassword = releaseProperties.getProperty("storePassword")
+                keyAlias = releaseProperties.getProperty("keyAlias")
+                keyPassword = releaseProperties.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -54,9 +114,17 @@ android {
             buildConfigField("boolean", "MODO_DEMO", demo.toString())
         }
         release {
+            signingConfig = signingConfigs.getByName("release")
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                packageScope = setOf("androidx.**")
+            }
+            // Solo declara la subida; no se ejecuta al compilar. Credenciales y correos
+            // quedan fuera del repositorio (ver docs/FIREBASE_APP_DISTRIBUTION.md).
+            firebaseAppDistribution {
+                artifactType = "APK"
+                groups = "vamospues-team"
+                releaseNotesFile = rootProject.file("distribution/release-notes.txt").path
             }
         }
     }
@@ -76,6 +144,10 @@ room {
 }
 
 dependencies {
+    // Firebase Authentication
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)
     implementation(libs.okhttp)
@@ -101,7 +173,6 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     testImplementation(libs.junit)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)

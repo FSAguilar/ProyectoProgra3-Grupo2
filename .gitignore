@@ -16,3 +16,17 @@ local.properties
 .idea/
 .kotlin
 .obsidian-memory/
+
+# Release signing
+keystore.properties
+*.jks
+*.keystore
+
+# Distribution credentials
+firebase-service-account.json
+
+# Build artifacts
+*.apk
+*.aab
+
+/app/release/
