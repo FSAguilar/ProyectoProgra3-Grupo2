@@ -7,6 +7,8 @@ const reviewers = ["REVISOR", "ADMINISTRADOR"];
 const admins = ["ADMINISTRADOR"];
 
 module.exports = {
+    "vp2-get-mensajes": { source: true, chat: true, fields: ["lobbyId", "limit", "antes", "despues"] },
+    "vp2-enviar-mensaje": { source: true, chat: true, write: true, fields: ["lobbyId", "mensajeId", "texto"] },
     "vp2-me": { source: true, profileAccess: true },
     "vp2-crear-mi-perfil": { source: true, write: true, profileAccess: true, fields: ["nombre"] },
     "vp2-actualizar-mi-perfil": { source: true, write: true, fields: ["nombre"] },
