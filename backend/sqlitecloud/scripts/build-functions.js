@@ -15,6 +15,7 @@ function compile(name, route) {
     const verifier = read("edge-functions/_shared/firebase-auth.js");
     const runtime = read("edge-functions/_shared/vp2-runtime.js");
     let source = sourceFor(name, route);
+    if (route.mejoras) source = read("edge-functions/_shared/vp2-mejoras.js") + "\n\n" + source;
     if (route.chat) source = read("edge-functions/_shared/vp2-chat.js") + "\n\n" + source;
     if (/revisor-local-prueba|admin-local-prueba/.test(source)) throw new Error(`Test UID in ${name}`);
     // Adapt the legacy request and let the outer transaction own commit and rollback.
@@ -46,13 +47,10 @@ if (require.main === module) {
     if (stale.length) throw new Error(`Unlisted dist files: ${stale.join(", ")}`);
     for (const [name, source] of Object.entries(built)) {
         const file = path.join(output, name);
-        if (check) {
-            if (!fs.existsSync(file) || fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n") !== source) {
-                throw new Error(`Outdated bundle: ${name}`);
-            }
-        } else {
-            fs.writeFileSync(file, source);
-        }
+        const current = fs.existsSync(file) ? fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n") : null;
+        if (current === source) continue;
+        if (check) throw new Error(`Outdated bundle: ${name}`);
+        fs.writeFileSync(file, source);
     }
     console.log(`${check ? "Verified" : "Generated"} ${Object.keys(built).length} Edge Functions`);
 }

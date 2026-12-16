@@ -35,6 +35,7 @@ data class MisLobbyItem(
     val estadoParticipacion: EstadoParticipacion?,
     /** Solo true con check-in conocido; get-mis-lobbies no lo expone. */
     val asistio: Boolean = false,
+    val cancelado: Boolean = false,
 )
 
 internal const val TEXTO_UBICACION_NO_DISPONIBLE_MIS = "Ubicación no disponible"
@@ -69,7 +70,7 @@ internal fun MisLobbyItem.subtituloHistorial(): String = buildList {
     add(fechaHora.format(formatoFechaHistorial).trimEnd('.'))
     when (estado) {
         is Finalizado -> add("Finalizado")
-        is Bloqueado -> add("Bloqueado")
+        is Bloqueado -> add(if (cancelado) "Cancelado" else "Bloqueado")
         else -> Unit
     }
     when (estadoParticipacion) {
@@ -146,4 +147,5 @@ private fun ResumenLobby.aMisLobbyItem(estadoParticipacion: EstadoParticipacion?
     estado = estado,
     estadoParticipacion = estadoParticipacion,
     asistio = checkInPropio == true,
+    cancelado = cancelado,
 )

@@ -17,6 +17,7 @@ data class ParticipacionDetalleDto(
     val estado: String?,
     val checkInRealizado: Int?,
     val nombre: String?,
+    @com.google.gson.annotations.SerializedName("reputacionKarma") val reputacionKarma: Int? = null,
 )
 
 data class CrearParticipacionDto(

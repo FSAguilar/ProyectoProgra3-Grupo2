@@ -17,6 +17,9 @@ interface LobbiesWriteApiService {
         @Body solicitud: SolicitudAutenticada<ActualizarLobbyParamsDto>,
     ): Response<ApiEnvelope<LobbyActualizadoDto>>
 
+    @POST("functions/vp2-cancelar-lobby")
+    suspend fun cancelarLobby(@Body solicitud: SolicitudAutenticada<EliminarLobbyDatosDto>): Response<ApiEnvelope<LobbyCanceladoDto>>
+
     @POST("functions/vp2-eliminar-lobby")
     suspend fun eliminarLobby(
         @Body solicitud: SolicitudAutenticada<EliminarLobbyDatosDto>,

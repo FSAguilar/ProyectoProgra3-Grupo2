@@ -9,6 +9,320 @@ servers:
 security:
 - BearerAuth: []
 paths:
+  /functions/vp2-cancelar-lobby:
+    post:
+      security: []
+      tags: [Lobbies]
+      operationId: vp2_cancelar_lobby
+      summary: Cancelar un lobby propio
+      description: >
+        POST JSON con firebaseToken en el cuerpo, correo verificado y cuenta activa.
+        El propietario activo puede cancelar un lobby pendiente, activo, lleno o en proceso. Conserva participaciones, mensajes, check-in y reportes. El estado compatible es BLOQUEADO con canceladoEn.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: {type: string, minLength: 1, maxLength: 128}
+            example: {firebaseToken: ID_TOKEN, datos: {id: LOBBY_ID}}
+      responses:
+        '200':
+          description: UPDATED
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload: {$ref: '#/components/schemas/LobbyCancelado'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404':
+          description: LOBBY_NOT_FOUND
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vp2Envelope'}
+        '409':
+          description: INVALID_STATE
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vp2Envelope'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-get-perfil-publico:
+    post:
+      security: []
+      tags: [Participaciones]
+      operationId: vp2_get_perfil_publico
+      summary: Consultar perfil contextual de un participante
+      description: >
+        POST JSON con firebaseToken en el cuerpo, correo verificado y cuenta activa.
+        Solo el organizador del lobby puede leer este perfil. El usuario debe tener una participación en el lobby. Las estadísticas cuentan lobbies organizados finalizados y participaciones confirmadas con check-in en actividades finalizadas.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [lobbyId, usuarioId]
+                    properties:
+                      lobbyId: {type: string, minLength: 1, maxLength: 128}
+                      usuarioId: {type: string, minLength: 1, maxLength: 128}
+            example: {firebaseToken: ID_TOKEN, datos: {lobbyId: LOBBY_ID, usuarioId: USUARIO_ID}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload: {$ref: '#/components/schemas/PerfilSolicitante'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404':
+          description: LOBBY_NOT_FOUND o USER_NOT_FOUND
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vp2Envelope'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-crear-reporte:
+    post:
+      security: []
+      tags: [Moderación]
+      operationId: vp2_crear_reporte
+      summary: Reportar lobby o mensaje
+      description: >
+        POST JSON con firebaseToken en el cuerpo, correo verificado y cuenta activa.
+        Cuenta activa. El servidor valida la visibilidad del lobby o la autorización del chat. Guarda evidencia del servidor y admite un reporte por cuenta, tipo y contenido con un máximo de diez por hora.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [tipo, contenidoId, motivo]
+                    properties:
+                      tipo: {type: string, enum: [LOBBY, MENSAJE]}
+                      contenidoId: {type: string, minLength: 1, maxLength: 128}
+                      motivo: {type: string, enum: [ACTIVIDAD_PELIGROSA, ACOSO, CONTENIDO_INAPROPIADO, OTRO]}
+                      detalle: {type: string, maxLength: 500}
+            example: {firebaseToken: ID_TOKEN, datos: {tipo: MENSAJE, contenidoId: MENSAJE_ID, motivo: ACOSO}}
+      responses:
+        '201':
+          description: CREATED
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload: {$ref: '#/components/schemas/ReporteGuardado'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404':
+          description: LOBBY_NOT_FOUND o MESSAGE_NOT_FOUND
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vp2Envelope'}
+        '409':
+          description: ALREADY_EXISTS
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vp2Envelope'}
+        '429':
+          description: RATE_LIMITED
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vp2Envelope'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-get-reportes:
+    post:
+      security: []
+      tags: [Moderación]
+      operationId: vp2_get_reportes
+      summary: Listar reportes
+      description: >
+        POST JSON con firebaseToken en el cuerpo, correo verificado y cuenta activa.
+        Solo administrador activo. Devuelve hasta 50 reportes, sin evidencia ni identidad del denunciante. Para continuar envía el valor siguiente como antes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    properties:
+                      antes: {type: string, minLength: 1, maxLength: 128}
+            example: {firebaseToken: ID_TOKEN, datos: {}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload: {$ref: '#/components/schemas/PaginaReportes'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-get-reporte:
+    post:
+      security: []
+      tags: [Moderación]
+      operationId: vp2_get_reporte
+      summary: Consultar un reporte
+      description: >
+        POST JSON con firebaseToken en el cuerpo, correo verificado y cuenta activa.
+        Solo administrador activo. Devuelve la evidencia acotada de ese reporte, sin acceso al historial general ni identidad del denunciante.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [id]
+                    properties:
+                      id: {type: string, minLength: 1, maxLength: 128}
+            example: {firebaseToken: ID_TOKEN, datos: {id: REPORTE_ID}}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload: {$ref: '#/components/schemas/ReporteDetalleRemoto'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404':
+          description: REPORT_NOT_FOUND
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vp2Envelope'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-resolver-reporte:
+    post:
+      security: []
+      tags: [Moderación]
+      operationId: vp2_resolver_reporte
+      summary: Descartar o resolver un reporte pendiente
+      description: >
+        POST JSON con firebaseToken en el cuerpo, correo verificado y cuenta activa.
+        Solo administrador activo. Registra motivo, responsable y fecha. Cambia exclusivamente el estado del reporte.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/AuthenticatedRequest'
+              - type: object
+                properties:
+                  datos:
+                    type: object
+                    required: [id, accion, motivo]
+                    properties:
+                      id: {type: string, minLength: 1, maxLength: 128}
+                      accion: {type: string, enum: [DESCARTAR, RESOLVER]}
+                      motivo: {type: string, minLength: 1, maxLength: 500}
+            example: {firebaseToken: ID_TOKEN, datos: {id: REPORTE_ID, accion: DESCARTAR, motivo: 'Revisión completada'}}
+      responses:
+        '200':
+          description: UPDATED
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload: {$ref: '#/components/schemas/ReporteGuardado'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Vp2Forbidden'}
+        '404':
+          description: REPORT_NOT_FOUND
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vp2Envelope'}
+        '409':
+          description: INVALID_STATE
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vp2Envelope'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
   /functions/vp2-get-mensajes:
     post:
       security: []
@@ -26,7 +340,7 @@ paths:
             example: {firebaseToken: ID_TOKEN, datos: {lobbyId: LOBBY_ID, limit: 50}}
       responses:
         '200':
-          description: OK. Página ordenada. Un chat bloqueado devuelve solo metadatos de acceso.
+          description: OK. Primer participante confirmado habilita el chat. Con cero, el organizador conserva su historial en solo lectura cuando existe. Un lobby cancelado conserva la lectura autorizada.
           content:
             application/json:
               schema:
@@ -61,7 +375,7 @@ paths:
       operationId: vp2_enviar_mensaje
       description: >
         Enviar Content-Type application/json y firebaseToken con correo verificado en el cuerpo.
-        La identidad y la fecha se determinan en el servidor.
+        La identidad y la fecha se determinan en el servidor. El envío exige al menos un participante confirmado distinto del organizador y un lobby activo, lleno o en proceso.
       requestBody:
         required: true
         content:
@@ -528,6 +842,7 @@ paths:
       tags: [Lobbies]
       summary: Obtener un lobby visible para la cuenta
       operationId: vp2_get_lobby
+      description: Agrega canceladoEn y, para el organizador, motivoRechazo y sinDependencias. Conserva el estado BLOQUEADO para clientes anteriores.
       requestBody:
         required: true
         content:
@@ -570,6 +885,7 @@ paths:
       tags: [Lobbies]
       summary: Listar lobbies propios y participaciones de la cuenta
       operationId: vp2_get_mis_lobbies
+      description: Agrega canceladoEn a los lobbies cancelados. El resto del contrato se conserva.
       requestBody:
         required: true
         content:
@@ -667,6 +983,7 @@ paths:
       tags: [Lobbies]
       summary: Actualizar un lobby propio y conservar ubicación y fecha omitidas
       operationId: vp2_actualizar_lobby
+      description: El propietario puede corregir una publicación rechazada con motivo registrado. El guardado devuelve la publicación a revisión pendiente.
       requestBody:
         required: true
         content:
@@ -723,7 +1040,8 @@ paths:
     post:
       security: []
       tags: [Lobbies]
-      summary: Eliminar un lobby propio sin participaciones
+      summary: Eliminar un lobby propio sin dependencias
+      description: Exige un lobby propio pendiente, activo o lleno sin participaciones, mensajes ni reportes. Devuelve HAS_DEPENDENCIES si debe conservarse el historial.
       operationId: vp2_eliminar_lobby
       requestBody:
         required: true
@@ -807,8 +1125,9 @@ paths:
     post:
       security: []
       tags: [Moderación]
-      summary: Aprobar o bloquear un lobby pendiente
+      summary: Aprobar o rechazar un lobby pendiente
       operationId: vp2_revisar_lobby
+      description: Revisor o administrador activo. El rechazo exige motivo y lo persiste para el organizador. Un cliente anterior que omita el motivo recibirá INVALID_DATA.
       requestBody:
         required: true
         content:
@@ -824,6 +1143,8 @@ paths:
                     properties:
                       id: {type: string, minLength: 1}
                       aprobar: {type: boolean}
+                      motivo: {type: string, minLength: 1, maxLength: 500, description: Obligatorio cuando aprobar es false.}
+            example: {firebaseToken: ID_TOKEN, datos: {id: LOBBY_ID, aprobar: false, motivo: 'Revisa el punto de encuentro'}}
       responses:
         '200':
           description: Operación exitosa.
@@ -853,6 +1174,7 @@ paths:
       tags: [Participaciones]
       summary: Leer las participaciones visibles para la cuenta
       operationId: vp2_get_participaciones
+      description: Agrega reputacionKarma a la proyección de participantes visibles.
       requestBody:
         required: true
         content:
@@ -6232,6 +6554,53 @@ components:
         nombreAutor: {type: string}
         texto: {type: string}
         fechaHora: {type: string, format: date-time, example: '2026-12-15T16:00:00.123Z'}
+    LobbyCancelado:
+      type: object
+      properties:
+        id: {type: string, minLength: 1, maxLength: 128}
+        estado: {type: string, enum: [BLOQUEADO]}
+        canceladoEn: {type: string, format: date-time}
+    PerfilSolicitante:
+      type: object
+      properties:
+        id: {type: string, minLength: 1, maxLength: 128}
+        nombre: {type: string}
+        reputacionKarma: {type: integer}
+        estadoParticipacion: {type: string, enum: [PENDIENTE, CONFIRMADA, RECHAZADA, CANCELADA]}
+        lobbiesOrganizados: {type: integer, minimum: 0}
+        actividadesCompletadas: {type: integer, minimum: 0}
+    ReporteGuardado:
+      type: object
+      properties:
+        id: {type: string, minLength: 1, maxLength: 128}
+        estado: {type: string, enum: [PENDIENTE, RESUELTO, DESCARTADO]}
+    ReporteResumenRemoto:
+      type: object
+      properties:
+        id: {type: string, minLength: 1, maxLength: 128}
+        tipo: {type: string, enum: [LOBBY, MENSAJE]}
+        referencia: {type: string}
+        motivo: {type: string, enum: [ACTIVIDAD_PELIGROSA, ACOSO, CONTENIDO_INAPROPIADO, OTRO]}
+        creadoEn: {type: string, format: date-time}
+        estado: {type: string, enum: [PENDIENTE, RESUELTO, DESCARTADO]}
+    ReporteDetalleRemoto:
+      type: object
+      properties:
+        id: {type: string, minLength: 1, maxLength: 128}
+        tipo: {type: string, enum: [LOBBY, MENSAJE]}
+        referencia: {type: string}
+        motivo: {type: string, enum: [ACTIVIDAD_PELIGROSA, ACOSO, CONTENIDO_INAPROPIADO, OTRO]}
+        creadoEn: {type: string, format: date-time}
+        estado: {type: string, enum: [PENDIENTE, RESUELTO, DESCARTADO]}
+        evidencia: {type: string, nullable: true}
+        detalle: {type: string, nullable: true}
+        resueltoEn: {type: string, format: date-time, nullable: true}
+        motivoResolucion: {type: string, nullable: true}
+    PaginaReportes:
+      type: object
+      properties:
+        reportes: {type: array, items: {$ref: '#/components/schemas/ReporteResumenRemoto'}}
+        siguiente: {type: string, nullable: true}
     ChatPagina:
       type: object
       required: [acceso, tituloLobby, confirmados, minimoConfirmados, motivoBloqueo, mensajes, cursorAnterior, cursorNuevo, hayMas]
@@ -6239,8 +6608,9 @@ components:
         acceso: {type: string, enum: [ACTIVO, SOLO_LECTURA, BLOQUEADO]}
         tituloLobby: {type: string}
         confirmados: {type: integer, minimum: 0}
-        minimoConfirmados: {type: integer, minimum: 1, maximum: 6}
-        motivoBloqueo: {type: string, nullable: true, enum: [MINIMO, ESTADO, null]}
+        minimoConfirmados: {type: integer, enum: [1]}
+        organizadorId: {type: string, description: Identificador del propietario del lobby.}
+        motivoBloqueo: {type: string, nullable: true, enum: [MINIMO, ESTADO, CANCELADO, null]}
         mensajes:
           type: array
           items: {$ref: '#/components/schemas/ChatMensaje'}
@@ -6430,6 +6800,9 @@ components:
       - organizador
       - participantesConfirmados
       properties:
+        canceladoEn: {type: string, format: date-time, nullable: true}
+        motivoRechazo: {type: string, nullable: true}
+        sinDependencias: {type: integer, nullable: true, minimum: 0, maximum: 1}
         id:
           type: string
         organizadorId:
@@ -6695,6 +7068,7 @@ components:
       - checkInRealizado
       - nombre
       properties:
+        reputacionKarma: {type: integer}
         lobbyId:
           type: string
         usuarioId:
@@ -6815,6 +7189,7 @@ components:
       - estadoParticipacion
       - participantesConfirmados
       properties:
+        canceladoEn: {type: string, format: date-time, nullable: true}
         id:
           type: string
         organizadorId:

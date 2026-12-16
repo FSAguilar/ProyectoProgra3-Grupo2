@@ -1,0 +1,8 @@
+{
+  "firebaseToken": "ID_TOKEN",
+  "datos": {
+    "id": "LOBBY_ID",
+    "aprobar": false,
+    "motivo": "Describe con claridad el lugar del encuentro."
+  }
+}

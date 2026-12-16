@@ -97,7 +97,7 @@ class RemoteLobbyRepository(
             }) {
                 is Resultado.Error -> resultado
                 is Resultado.Exito -> Resultado.Exito(resultado.datos.map {
-                    PublicacionPendiente(it.resumen.id, it.resumen.titulo, it.resumen.descripcion)
+                    with(it.resumen) { PublicacionPendiente(id, titulo, descripcion, organizador, categoria, fechaHora) }
                 })
             }
         }
@@ -112,9 +112,15 @@ class RemoteLobbyRepository(
     override suspend fun eliminarLobby(lobbyId: String) =
         escribir("eliminar el lobby") { actor -> if (autenticado) lobbies.eliminarLobbyAutenticado(lobbyId, actor.id, identidadAutenticada(actor)) else lobbies.eliminarLobby(lobbyId, actor.id) }
 
-    override suspend fun revisarLobby(lobbyId: String, aprobar: Boolean) =
+    override suspend fun cancelarLobby(lobbyId: String) = escribir("cancelar el lobby") { actor ->
+        lobbies.cancelarLobby(lobbyId, identidadAutenticada(actor))
+    }
+
+    override suspend fun revisarLobby(lobbyId: String, aprobar: Boolean) = revisarLobby(lobbyId, aprobar, null)
+
+    override suspend fun revisarLobby(lobbyId: String, aprobar: Boolean, motivo: String?) =
         escribir("revisar el lobby", requiereRevisor = true) { actor ->
-            if (autenticado) moderacion.revisarLobbyAutenticado(lobbyId, actor.id, aprobar, identidadAutenticada(actor))
+            if (autenticado) moderacion.revisarLobbyAutenticado(lobbyId, actor.id, aprobar, identidadAutenticada(actor), motivo)
             else moderacion.revisarLobby(lobbyId, actor.id, aprobar)
         }
 

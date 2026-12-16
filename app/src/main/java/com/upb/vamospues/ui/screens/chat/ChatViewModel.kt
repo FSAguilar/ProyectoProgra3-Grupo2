@@ -39,6 +39,7 @@ data class ChatPantalla(
     val hayAnteriores: Boolean = false,
     val errorEnvio: String? = null,
     val errorActualizacion: String? = null,
+    val lobbyCancelado: Boolean = false,
 )
 
 class ChatViewModel(
@@ -213,7 +214,7 @@ class ChatViewModel(
                     val recibida = respuesta.valor
                     sinAcceso = false
                     if (recibida.acceso == AccesoChat.BLOQUEADO) {
-                        limpiar(sinPermiso = false)
+                        limpiar(sinPermiso = false, conservarBorrador = recibida.esperaConfirmados)
                     } else {
                         recibida.mensajes.forEach { mensajes[it.id] = it }
                         if (despues == null) anterior = recibida.cursorAnterior?.takeIf { recibida.hayMas }
@@ -231,7 +232,10 @@ class ChatViewModel(
         val zonaActual = zona()
         val lista = mensajes.values.sortedWith(compareBy(MensajeChat::fechaHora, MensajeChat::id)).map {
             val local = it.fechaHora.atZone(zonaActual)
-            MensajeChatUi(it.id, it.nombreAutor, it.texto, local.toLocalTime(), it.autorId == uid, local.toLocalDate())
+            MensajeChatUi(
+                it.id, it.nombreAutor, it.texto, local.toLocalTime(), it.autorId == uid,
+                local.toLocalDate(), it.autorId, it.autorId == datos.organizadorId,
+            )
         }
         val contenido = when (datos.acceso) {
             AccesoChat.BLOQUEADO -> ChatUiState.Bloqueado
@@ -244,6 +248,7 @@ class ChatViewModel(
             confirmados = datos.confirmados,
             minimoConfirmados = datos.minimoConfirmados,
             esperaConfirmados = datos.esperaConfirmados,
+            lobbyCancelado = datos.lobbyCancelado,
             hayAnteriores = anterior != null,
             errorActualizacion = null,
         )

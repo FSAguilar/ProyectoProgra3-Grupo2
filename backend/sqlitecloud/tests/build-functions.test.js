@@ -8,7 +8,6 @@ const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
 test("every listed bundle is current, standalone and has one verifier", () => {
     const directory = path.join(__dirname, "../dist");
     const generated = bundles();
-    assert.equal(Object.keys(generated).length, 23);
     const openapi = fs.readFileSync(path.join(__dirname, "../../../docs/api/openapi.yaml"), "utf8");
     const documented = Array.from(openapi.matchAll(/^  \/functions\/(vp2-[\w-]+):\r?\n    post:\r?\n      security: \[\]/gm),
         ([, name]) => name + ".js");

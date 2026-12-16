@@ -154,6 +154,7 @@ fun MisLobbyDto.aResumen(usuarioId: String): ResumenLobby {
         participantesConfirmados = conteoRemoto(participantesConfirmados, cupo),
         esOrganizador = organiza,
         estadoParticipacion = participacion,
+        cancelado = canceladoEn != null,
     )
 }
 
@@ -187,11 +188,14 @@ fun LobbyDetalleDto.aDetalle(usuarioId: String): DetalleLobbyRemoto {
         participantesConfirmados = conteoRemoto(participantesConfirmados, cupo),
         // Derivado de datos reales: organizadorId del payload y el actor de la consulta.
         esOrganizador = organizadorRemoto == usuarioId,
+        cancelado = canceladoEn != null,
     )
     return DetalleLobbyRemoto(
         resumen = resumen,
         direccion = direccion,
         referencia = referencia,
         participantesVisibles = null,
+        sinDependencias = sinDependencias?.let { banderaRemotaABoolean(it, "sinDependencias") },
+        motivoRechazo = motivoRechazo,
     )
 }

@@ -275,7 +275,7 @@ const result = await sql(`
         l.tipoAcceso,
         l.visibilidad,
         l.nivel,
-        l.estado,
+        l.estado, l.canceladoEn,
         c.nombre AS categoria,
         u.nombre AS organizador,
 

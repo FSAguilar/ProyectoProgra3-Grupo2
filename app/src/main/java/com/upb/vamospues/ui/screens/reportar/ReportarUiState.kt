@@ -18,6 +18,7 @@ data class ReportarUiState(
     val motivo: MotivoReporte? = null,
     val detalle: String = "",
     val envio: EnvioReporte = EnvioReporte.EDITANDO,
+    val mensajeError: String? = null,
 ) {
     val enviando: Boolean get() = envio == EnvioReporte.ENVIANDO
     val puedeEnviar: Boolean

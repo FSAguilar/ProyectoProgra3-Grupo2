@@ -38,4 +38,5 @@ internal data class PaginaChatDto(
     @SerializedName("cursorAnterior") val cursorAnterior: CursorChatDto?,
     @SerializedName("cursorNuevo") val cursorNuevo: CursorChatDto?,
     @SerializedName("hayMas") val hayMas: Boolean?,
+    @SerializedName("organizadorId") val organizadorId: String? = null,
 )
