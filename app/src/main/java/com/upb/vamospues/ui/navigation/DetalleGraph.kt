@@ -57,21 +57,30 @@ private enum class Carga { LISTO, CARGANDO, ERROR }
  * @param onVolver flecha atrás de la barra superior. Si es null se usa el dispatcher de atrás;
  * NavGraph pasa navigateUp() porque el dispatcher programático no siempre llegaba al NavHost.
  */
-fun NavGraphBuilder.detalleGraph(onCheckIn: (String) -> Unit, onVolver: (() -> Unit)? = null) {
+fun NavGraphBuilder.detalleGraph(
+    onCheckIn: (String) -> Unit,
+    onVolver: (() -> Unit)? = null,
+    onChat: (String) -> Unit = {},
+) {
     composable(
         route = Rutas.DETALLE,
         arguments = listOf(navArgument(Rutas.ARG_LOBBY_ID) { type = NavType.StringType }),
     ) { entrada ->
         val lobbyId = entrada.arguments?.getString(Rutas.ARG_LOBBY_ID).orEmpty()
         val regreso = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
-        DetalleDestino(lobbyId, onVolver = onVolver ?: { regreso?.onBackPressed(); Unit }, onCheckIn = onCheckIn)
+        DetalleDestino(
+            lobbyId, onVolver = onVolver ?: { regreso?.onBackPressed(); Unit },
+            onCheckIn = onCheckIn, onChat = onChat,
+        )
     }
 }
 
 @Composable
-private fun DetalleDestino(lobbyId: String, onVolver: () -> Unit, onCheckIn: (String) -> Unit) {
+private fun DetalleDestino(
+    lobbyId: String, onVolver: () -> Unit, onCheckIn: (String) -> Unit, onChat: (String) -> Unit,
+) {
     if (!Config.modoDemoEnUi()) {
-        DetallePersistido(lobbyId, onVolver, onCheckIn)
+        DetallePersistido(lobbyId, onVolver, onCheckIn, onChat)
         return
     }
     val usuario = FakeData.usuarioActual
@@ -221,7 +230,9 @@ private fun DetalleDestino(lobbyId: String, onVolver: () -> Unit, onCheckIn: (St
 }
 
 @Composable
-private fun DetallePersistido(lobbyId: String, onVolver: () -> Unit, onCheckIn: (String) -> Unit) {
+private fun DetallePersistido(
+    lobbyId: String, onVolver: () -> Unit, onCheckIn: (String) -> Unit, onChat: (String) -> Unit,
+) {
     val context = LocalContext.current
     val vm: DetalleViewModel = viewModel(factory = DetalleViewModel.factory(context))
     val climaVm: WeatherViewModel = viewModel(factory = WeatherViewModel.Factory)
@@ -297,6 +308,11 @@ private fun DetallePersistido(lobbyId: String, onVolver: () -> Unit, onCheckIn: 
                         Text(actual.codigoInvitacion?.let { "Código de invitación: $it" } ?: "Código de invitación no disponible.")
                     }
                     val inscripcion = actual.participantesVisibles?.firstOrNull { it.usuarioId == usuarioId }
+                    if (esOrganizador || inscripcion?.estado == EstadoParticipacion.CONFIRMADA ||
+                        actual.resumen.estadoParticipacion == EstadoParticipacion.CONFIRMADA
+                    ) {
+                        TextButton(onClick = { onChat(actual.resumen.id) }) { Text("Abrir chat") }
+                    }
                     if (inscripcion?.estado in setOf(EstadoParticipacion.PENDIENTE, EstadoParticipacion.CONFIRMADA)) {
                         TextButton(onClick = vm::cancelarParticipacion) { Text("Cancelar participación") }
                     }
