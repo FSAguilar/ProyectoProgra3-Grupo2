@@ -6,7 +6,7 @@
 | 02 | Perfil contextual de solo lectura con iniciales, Karma, estado y estadísticas. La solicitud se abre desde la gestión. | Valida identidad activa, propiedad del lobby y participación. Solo publica ID, nombre, Karma y conteos verificables. |
 | 03 | Hoja de gestión con filtros de estado, tarjetas, consultas, carga y acciones según cupos y reglas. | Reutiliza la aceptación y rechazo de solicitudes. Agrega Karma en la consulta existente, sin peticiones por fila. |
 | 04 | Cabecera, burbujas, avatares, horas, agrupación de cinco minutos y paleta temática basada en ID. Acción de reportar en el menú del mensaje ajeno. | `organizadorId` se agrega a la página sin duplicarlo en mensajes. |
-| 05 | Cola con tarjetas y motivo obligatorio para rechazar. El organizador ve el motivo real y puede corregir el texto. | Guarda un motivo de hasta 500 caracteres y permite reenviar un rechazo documentado a revisión pendiente. |
+| 05 | Cola con tarjetas y motivo obligatorio para rechazar. El organizador ve el motivo real y puede corregir el texto. | Guarda un motivo de hasta 500 caracteres. Una edición de contenido devuelve a revisión los lobbies aprobados y los rechazos documentados. Una nueva aprobación recupera ACTIVO o LLENO según el cupo vigente. |
 | 06 | Panel con reportes, revisión y filtros según rol. El detalle muestra evidencia, estado y acciones de resolución disponibles. | Administradores gestionan reportes. Revisores gestionan la cola de publicaciones. |
 | 07 | Hojas de envío para lobby y mensaje, con validación, progreso y resultado. Lista administrativa paginada y confirmación de resolución. | Guarda evidencia acotada, limita diez reportes por hora, deduplica por denunciante y contenido, registra responsable, momento y motivo. |
 | 08 | Bloqueo por cero confirmados en demos y UI real. Historial disponible en solo lectura cuando existe. | Lectura y escritura comparten `minimoConfirmados = 1`, excluyen al organizador y conservan historial al bajar de un confirmado a cero. |
@@ -31,7 +31,7 @@ Se consultaron las láminas actualizadas de Detalle, Reportar, Chat, Perfil, Mod
 
 ## Pruebas y límites
 
-- Backend: 16 pruebas pasaron en SQLite en memoria con tokens sintéticos. Se verificaron 31 bundles y su correspondencia con OpenAPI.
+- Backend: 18 pruebas pasaron en SQLite en memoria con tokens sintéticos. Se verificaron 31 bundles y su correspondencia con OpenAPI.
 - Android: 178 pruebas registradas, 175 aprobadas y 3 de servicios externos omitidas. Hay cobertura adicional para identidad del autor, agrupación, historial, reactivación y mapeo de perfiles y reportes.
 - Ambos APK compilaron. El release ejecutó R8 y `apksigner` verificó su firma v2.
 - Lint: `lintDebug --offline --no-configuration-cache` pasó con 86 advertencias y una sugerencia. Se alineó el classpath de Android Test con el BOM de Compose existente para resolver `ui-test-junit4`.

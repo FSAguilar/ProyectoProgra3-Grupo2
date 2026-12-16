@@ -983,7 +983,11 @@ paths:
       tags: [Lobbies]
       summary: Actualizar un lobby propio y conservar ubicación y fecha omitidas
       operationId: vp2_actualizar_lobby
-      description: El propietario puede corregir una publicación rechazada con motivo registrado. El guardado devuelve la publicación a revisión pendiente.
+      description: >
+        Un cambio de contenido que guarda el organizador de un lobby activo, lleno o rechazado
+        con motivo registrado devuelve la publicación a PENDIENTE_MODERACION y la oculta de Explorar.
+        Conserva las participaciones y los mensajes. Un guardado con los mismos datos conserva el estado.
+        Los lobbies cancelados, finalizados o en proceso no se pueden editar.
       requestBody:
         required: true
         content:
@@ -1127,7 +1131,11 @@ paths:
       tags: [Moderación]
       summary: Aprobar o rechazar un lobby pendiente
       operationId: vp2_revisar_lobby
-      description: Revisor o administrador activo. El rechazo exige motivo y lo persiste para el organizador. Un cliente anterior que omita el motivo recibirá INVALID_DATA.
+      description: >
+        Revisor o administrador activo. Al aprobar, el lobby queda ACTIVO si hay plazas
+        o LLENO si los participantes confirmados ya ocupan todas las plazas.
+        El rechazo exige motivo y lo persiste para el organizador. Un cliente anterior
+        que omita el motivo recibirá INVALID_DATA.
       requestBody:
         required: true
         content:

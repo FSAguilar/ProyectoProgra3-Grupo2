@@ -33,13 +33,15 @@ Crea las seis funciones nuevas y actualiza las ocho existentes de la tabla con s
 | `vp2-get-lobby` | Modificada | [vp2-get-lobby.js](../backend/sqlitecloud/dist/vp2-get-lobby.js) | Cuenta con acceso al lobby | 005, 006 | SELECT lobbies, usuarios, categorías, participaciones, mensajes, reportes | 33 |
 | `vp2-get-mis-lobbies` | Modificada | [vp2-get-mis-lobbies.js](../backend/sqlitecloud/dist/vp2-get-mis-lobbies.js) | Cuenta activa | 005 | SELECT lobbies, usuarios, categorías, participaciones | 35 |
 | `vp2-get-participaciones` | Modificada | [vp2-get-participaciones.js](../backend/sqlitecloud/dist/vp2-get-participaciones.js) | Organizador o propia fila | — | SELECT lobbies, usuarios, participaciones | 34 |
-| `vp2-revisar-lobby` | Modificada | [vp2-revisar-lobby.js](../backend/sqlitecloud/dist/vp2-revisar-lobby.js) | Revisor o administrador | 005 | SELECT y UPDATE lobbies | 13–17 |
+| `vp2-revisar-lobby` | Modificada | [vp2-revisar-lobby.js](../backend/sqlitecloud/dist/vp2-revisar-lobby.js) | Revisor o administrador | 005 | SELECT lobbies y participaciones. UPDATE lobbies | 13–17 |
 | `vp2-get-mensajes` | Modificada | [vp2-get-mensajes.js](../backend/sqlitecloud/dist/vp2-get-mensajes.js) | Organizador o confirmado | 005 | SELECT lobbies, usuarios, participaciones, mensajes | 29, 37–38 |
 | `vp2-enviar-mensaje` | Modificada | [vp2-enviar-mensaje.js](../backend/sqlitecloud/dist/vp2-enviar-mensaje.js) | Organizador o confirmado | 005 | SELECT lobbies, usuarios, participaciones, mensajes. INSERT mensajes | 30–32 |
 
 Otorga permisos SQL a la identidad de ejecución de cada función. El cliente Android accede por el gateway mediante POST y `Content-Type: application/json`, con cuerpo `{ "firebaseToken": "ID_TOKEN", "datos": {} }`. Mantén el gateway y el acceso HTTPS a las claves públicas de Firebase configurados como para CHAT-01. Revisa en staging Web Crypto, `fetch`, bindings SQL, `RETURNING`, propagación de estados HTTP y fijación de conexión. No concedas acceso directo a tablas ni privilegios administrativos a Android. [Inventario base](../backend/sqlitecloud/DEPLOY.md) · [OpenAPI](api/openapi.yaml)
 
 Despliega primero las lecturas y los cambios compatibles. Actualiza `vp2-get-mensajes` y `vp2-enviar-mensaje` juntos para que compartan la nueva regla. Activa el rechazo con motivo después de que la herramienta de los revisores pueda enviarlo. v0.2.5 anterior identifica una cancelación como `BLOQUEADO`, ignora los campos adicionales y no distingue el motivo `CANCELADO` en el banner del chat. Una solicitud antigua de rechazo sin motivo válido recibe HTTP 400 con `INVALID_DATA`. Aprobación, cursores, idempotencia y formato de envelope conservan su forma.
+
+Si MEJ-01 a MEJ-08 ya están desplegadas, esta corrección requiere actualizar solo `vp2-revisar-lobby` y `vp2-actualizar-lobby`, en ese orden. Concede a la función de revisión SELECT sobre `participaciones` para que pueda calcular el cupo al aprobar. Esta corrección usa el esquema existente.
 
 ## 4. Comprobación manual
 
