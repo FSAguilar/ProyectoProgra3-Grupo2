@@ -2,7 +2,7 @@
 
 ## Alcance
 
-Este documento describe los datos que la aplicación puede procesar en la versión 0.2.5 durante la distribución privada mediante Firebase App Distribution. No es una política legal independiente; debe revisarlo el responsable del proyecto antes de compartirlo con usuarios externos.
+Este documento describe los datos que la aplicación puede procesar en la versión 0.3.0 durante la distribución privada mediante Firebase App Distribution. No es una política legal independiente; debe revisarlo el responsable del proyecto antes de compartirlo con usuarios externos.
 
 ## Datos de cuenta y perfil
 

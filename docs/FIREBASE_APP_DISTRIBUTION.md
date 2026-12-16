@@ -6,7 +6,7 @@ Distribución privada del APK release de VamosPues al equipo y al docente, **sin
 |---|---|
 | Proyecto Firebase | `vamospues-7f22f` (el mismo de Firebase Authentication) |
 | Aplicación Android | `com.upb.vamospues` |
-| Versión a distribuir | 0.2.5 (versionCode 2) |
+| Versión a distribuir | 0.3.0 (versionCode 3) |
 | Formato | APK firmado con la llave oficial (ver `docs/RELEASE_SIGNING.md` cuando exista) |
 | Plugin Gradle | `com.google.firebase.appdistribution` 5.3.1 (opcional) |
 
@@ -125,7 +125,7 @@ Si la subida falla por la caché de configuración (`org.gradle.configuration-ca
 ## 5. Instalación por testers y docente
 
 1. Abrir el correo de invitación de Firebase App Distribution y aceptarlo con la cuenta Google invitada.
-2. Desde el teléfono, entrar a https://appdistribution.firebase.google.com/, seleccionar VamosPues 0.2.5 y descargar el APK.
+2. Desde el teléfono, entrar a https://appdistribution.firebase.google.com/, seleccionar VamosPues 0.3.0 y descargar el APK.
 3. Permitir la instalación desde esa fuente cuando Android lo pida. No eludir restricciones del dispositivo ni de su administrador.
 4. Si el teléfono tiene una versión **debug** de VamosPues, Android rechazará la instalación porque las firmas son distintas. Desinstalar la debug antes, sabiendo que se borran sus datos locales.
 
@@ -134,7 +134,7 @@ Requisito: Android 7.0 (API 24) o superior.
 ## 6. Actualizaciones
 
 - Mismo `applicationId` (`com.upb.vamospues`) y **la misma llave de firma** en todas las versiones.
-- `versionCode` estrictamente mayor que el último distribuido. Ejemplo futuro, no aplicar ahora: 0.2.6 / 3.
+- `versionCode` estrictamente mayor que el último distribuido. Ejemplo futuro, no aplicar ahora: 0.3.1 / 4.
 - Actualizar `distribution/release-notes.txt` y repetir pruebas, firma y distribución.
 - Firebase es un servicio de pruebas: según su documentación, los releases caducan a los 150 días. Conservar de forma privada cada APK oficial, su SHA-256, el `mapping.txt` y el commit de origen.
 

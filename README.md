@@ -1,4 +1,4 @@
-# VamosPues · v0.2.5
+# VamosPues · v0.3.0
 
 <img src="app/src/main/ic_launcher-playstore.png" alt="Logo de VamosPues" width="128" />
 
