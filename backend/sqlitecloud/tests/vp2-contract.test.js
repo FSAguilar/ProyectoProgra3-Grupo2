@@ -223,3 +223,143 @@ test("SQL scripts match the archived schema and foreign keys in memory", (t) => 
     assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
     assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check, "ok");
 });
+
+function prepararChat(t) {
+    const f = setup(t);
+    const { db, user, lobby } = f;
+    const esquema = () => db.prepare("SELECT name, sql FROM sqlite_schema WHERE tbl_name <> 'mensajes' ORDER BY name").all();
+    const antes = esquema();
+    db.exec(read("sql/004_mensajes.sql"));
+    db.exec(read("sql/004_mensajes.sql"));
+    assert.deepEqual(esquema(), antes);
+    for (const [id, rol, estado] of [
+        ["organizador"], ["confirmado"], ["pendiente"], ["rechazado"], ["cancelado"],
+        ["revisor", "REVISOR"], ["administrador", "ADMINISTRADOR"], ["ajeno"],
+        ["suspendido", "USUARIO", "SUSPENDIDA"], ["baneado", "USUARIO", "BANEADA"],
+    ]) user(id, rol, estado);
+    lobby("chat", { visibility: "PRIVADO", capacity: 1 });
+    lobby("otro", { capacity: 6 });
+    lobby("borrable");
+    lobby("inactivos", { capacity: 2 });
+    for (const [id, estado] of [
+        ["confirmado", "CONFIRMADA"], ["pendiente", "PENDIENTE"],
+        ["rechazado", "RECHAZADA"], ["cancelado", "CANCELADA"],
+    ]) db.prepare("INSERT INTO participaciones VALUES ('chat', ?, '2099-12-01T00:00:00.000Z', ?, 0)").run(id, estado);
+    db.exec("INSERT INTO participaciones VALUES ('inactivos', 'suspendido', '', 'CONFIRMADA', 0), ('inactivos', 'baneado', '', 'CONFIRMADA', 0)");
+    db.exec("INSERT INTO participaciones VALUES ('borrable', 'confirmado', '', 'CONFIRMADA', 0)");
+    return f;
+}
+
+function chatId(n) {
+    return "12345678-1234-4abc-8abc-" + String(n).padStart(12, "0");
+}
+
+test("chat centraliza el umbral y valida cuenta, membresía y finalización", async (t) => {
+    const { db, invoke } = prepararChat(t);
+    const leer = (uid, datos = {}, opts) => invoke("get-mensajes", uid, { lobbyId: "chat", ...datos }, opts);
+    const enviar = (uid, datos = {}) => invoke("enviar-mensaje", uid, {
+        lobbyId: "chat", mensajeId: chatId(1), texto: "Hola", ...datos,
+    });
+    assert.equal((await leer("confirmado")).data.payload.minimoConfirmados, 1);
+    for (const uid of ["pendiente", "rechazado", "cancelado", "revisor", "administrador", "ajeno"]) {
+        assert.equal((await leer(uid)).data.code, "FORBIDDEN");
+        assert.equal((await enviar(uid)).data.code, "FORBIDDEN");
+    }
+    for (const uid of ["suspendido", "baneado"]) {
+        assert.equal((await leer(uid, { lobbyId: "inactivos" })).data.code, "USER_INACTIVE");
+        assert.equal((await enviar(uid, { lobbyId: "inactivos" })).data.code, "USER_INACTIVE");
+    }
+    assert.equal((await leer("ausente")).data.code, "USER_NOT_FOUND");
+    assert.equal((await leer("confirmado", {}, { token: "inválido" })).data.code, "UNAUTHENTICATED");
+    assert.equal((await leer("confirmado", {}, { token: token("confirmado", { email_verified: false }) })).data.code,
+        "EMAIL_NOT_VERIFIED");
+    assert.equal((await leer("confirmado", { lobbyId: "otro" })).data.code, "FORBIDDEN");
+    const sinCupo = await leer("organizador", { lobbyId: "otro" });
+    assert.equal(sinCupo.data.payload.minimoConfirmados, 6);
+    assert.equal(sinCupo.data.payload.confirmados, 0);
+    assert.equal(sinCupo.data.payload.motivoBloqueo, "MINIMO");
+    assert.equal((await enviar("organizador", { lobbyId: "otro" })).data.code, "CHAT_BLOCKED");
+    db.exec("DELETE FROM participaciones WHERE lobbyId = 'borrable'");
+    db.exec("INSERT INTO participaciones VALUES ('borrable', 'organizador', '', 'CONFIRMADA', 0)");
+    assert.equal((await leer("organizador", { lobbyId: "borrable" })).data.payload.acceso, "ACTIVO");
+
+    assert.equal((await enviar("confirmado")).status, 201);
+    assert.equal((await enviar("organizador", { mensajeId: chatId(2) })).status, 201);
+    db.exec("UPDATE lobbies SET estado = 'BLOQUEADO' WHERE id = 'chat'");
+    const bloqueado = (await leer("organizador")).data.payload;
+    assert.equal(bloqueado.acceso, "BLOQUEADO");
+    assert.equal(bloqueado.motivoBloqueo, "ESTADO");
+    assert.equal(bloqueado.mensajes.length, 0);
+    db.exec("UPDATE lobbies SET estado = 'FINALIZADO' WHERE id = 'chat'");
+    const finalizado = (await leer("confirmado")).data.payload;
+    assert.equal(finalizado.acceso, "SOLO_LECTURA");
+    assert.equal(finalizado.mensajes.length, 2);
+    assert.equal((await enviar("confirmado")).data.code, "CHAT_READ_ONLY");
+    db.exec("UPDATE participaciones SET estado = 'CANCELADA' WHERE usuarioId = 'confirmado'");
+    assert.equal((await leer("confirmado")).data.code, "FORBIDDEN");
+    assert.equal((await enviar("confirmado")).data.code, "FORBIDDEN");
+    db.exec("DELETE FROM lobbies WHERE id = 'chat'");
+    assert.equal((await leer("organizador")).data.code, "LOBBY_NOT_FOUND");
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mensajes").get().n, 0);
+    assert.equal(db.prepare("PRAGMA foreign_key_check('mensajes')").all().length, 0);
+});
+
+test("chat valida texto, conserva el autor y aplica idempotencia y frecuencia", async (t) => {
+    const { db, invoke } = prepararChat(t);
+    const enviar = (n, texto, uid = "confirmado") => invoke("enviar-mensaje", uid, {
+        lobbyId: "chat", mensajeId: chatId(n), texto, autorId: "ajeno", fechaHora: "falsa",
+    });
+    for (const texto of [" \n\t ", "😀".repeat(2001), "Hola\u0000", "\uD800"]) {
+        assert.equal((await enviar(1, texto)).data.code, "INVALID_MESSAGE");
+    }
+    const creado = await enviar(1, "  Hola  ");
+    assert.equal(creado.status, 201);
+    assert.equal(creado.data.payload.autorId, "confirmado");
+    assert.equal(creado.data.payload.nombreAutor, "confirmado");
+    assert.equal(creado.data.payload.texto, "Hola");
+    assert.match(creado.data.payload.fechaHora, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+    for (const campo of ["email", "firebaseToken", "rol"]) assert.ok(!Object.hasOwn(creado.data.payload, campo));
+    const repetido = await enviar(1, "Hola");
+    assert.equal(repetido.status, 200);
+    assert.deepEqual(repetido.data.payload, creado.data.payload);
+    assert.equal((await enviar(1, "Otro texto")).data.code, "ALREADY_EXISTS");
+    assert.equal((await enviar(1, "Hola", "organizador")).data.code, "ALREADY_EXISTS");
+    const mismoUidOtroLobby = await invoke("enviar-mensaje", "confirmado", {
+        lobbyId: "borrable", mensajeId: chatId(1), texto: "Hola",
+    });
+    assert.equal(mismoUidOtroLobby.data.code, "ALREADY_EXISTS");
+    for (let id = 2; id <= 10; id++) assert.equal((await enviar(id, "😀".repeat(2000))).status, 201);
+    assert.equal((await enviar(11, "Otro")).data.code, "RATE_LIMITED");
+    assert.equal((await enviar(1, "Hola")).status, 200);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM mensajes").get().n, 10);
+    assert.throws(() => db.prepare("UPDATE mensajes SET autorId = 'ausente'").run());
+    assert.throws(() => db.prepare("UPDATE mensajes SET texto = char(9)").run());
+});
+
+test("chat pagina en ambas direcciones y mantiene el orden cuando el reloj empata", async (t) => {
+    const { invoke, db } = prepararChat(t);
+    for (const id of [9, 8, 7, 6, 5]) {
+        assert.equal((await invoke("enviar-mensaje", "organizador", {
+            lobbyId: "chat", mensajeId: chatId(id), texto: "Mensaje " + id,
+        })).status, 201);
+    }
+    const leer = async (datos) => (await invoke("get-mensajes", "confirmado", { lobbyId: "chat", ...datos })).data.payload;
+    const ids = (pagina) => Array.from(pagina.mensajes, (mensaje) => mensaje.id);
+    const reciente = await leer({ limit: 2 });
+    assert.deepEqual(ids(reciente), [chatId(6), chatId(5)]);
+    assert.equal(reciente.hayMas, true);
+    const anterior = await leer({ limit: 2, antes: reciente.cursorAnterior });
+    assert.deepEqual(ids(anterior), [chatId(8), chatId(7)]);
+    assert.deepEqual(ids(await leer({ limit: 2, antes: anterior.cursorAnterior })), [chatId(9)]);
+    const nuevos = await leer({ limit: 2, despues: anterior.cursorAnterior });
+    assert.deepEqual(ids(nuevos), [chatId(7), chatId(6)]);
+    assert.equal(nuevos.hayMas, true);
+    assert.deepEqual(ids(await leer({ despues: reciente.cursorNuevo })), []);
+    db.prepare("UPDATE mensajes SET fechaHora = '2099-12-01T00:00:00.000Z' WHERE id = ?").run(chatId(5));
+    const empate = await invoke("enviar-mensaje", "organizador", {
+        lobbyId: "chat", mensajeId: chatId(4), texto: "Nuevo",
+    });
+    assert.equal(empate.data.payload.fechaHora, "2099-12-01T00:00:00.001Z");
+    const datos = { lobbyId: "chat", antes: reciente.cursorAnterior, despues: reciente.cursorNuevo };
+    assert.equal((await invoke("get-mensajes", "confirmado", datos)).data.code, "INVALID_DATA");
+});

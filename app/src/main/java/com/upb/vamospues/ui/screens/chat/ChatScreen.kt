@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -42,10 +43,11 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,10 +70,13 @@ import com.upb.vamospues.ui.components.EstadoVacioCard
 import com.upb.vamospues.ui.components.ExpressiveHeader
 import com.upb.vamospues.ui.theme.FullShape
 import com.upb.vamospues.ui.theme.MyApplicationTheme
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private val formatoHora = DateTimeFormatter.ofPattern("HH:mm")
+private val formatoDia = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es"))
 private val AltoEsqueleto = 120.dp
 private const val OpacidadBurbujaEnviada = 0.94f
 private const val OpacidadBannerSoloLectura = 0.65f
@@ -87,11 +92,17 @@ fun ChatScreen(
     onBorradorChange: (String) -> Unit,
     onEnviar: () -> Unit,
     onVotar: (encuestaId: String, opcionId: String) -> Unit,
-    onCompartirUbicacion: () -> Unit,
+    onCompartirUbicacion: (() -> Unit)?,
     onReintentar: () -> Unit,
     snackbarHostState: SnackbarHostState? = null,
     selectorDemo: (@Composable () -> Unit)? = null,
     onVolver: (() -> Unit)? = null,
+    esperaConfirmados: Boolean = true,
+    enviando: Boolean = false,
+    errorEnvio: String? = null,
+    errorActualizacion: String? = null,
+    onCargarAnteriores: (() -> Unit)? = null,
+    cargandoAnteriores: Boolean = false,
 ) {
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val accionVolver: () -> Unit = onVolver ?: { backDispatcher?.onBackPressed() }
@@ -111,14 +122,16 @@ fun ChatScreen(
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
                 when (state) {
                     ChatUiState.Cargando -> ChatCargando()
-                    ChatUiState.Error -> ChatError(onReintentar)
+                    ChatUiState.Error -> ChatError(onReintentar, errorActualizacion)
+                    ChatUiState.SinAcceso -> ChatError(onReintentar, "No tienes acceso a esta conversación.")
                     ChatUiState.Bloqueado -> {
                         Banner(
                             titulo = tituloLobby,
-                            texto = "$confirmados confirmados · Se activa con $minimoConfirmados",
+                            texto = if (esperaConfirmados) "$confirmados confirmados · Se activa con $minimoConfirmados"
+                                else "Chat bloqueado",
                             icono = Icons.Outlined.Lock,
                         )
-                        MensajeBloqueado(minimoConfirmados)
+                        MensajeBloqueado(minimoConfirmados, esperaConfirmados)
                     }
                     ChatUiState.SinMensajes -> {
                         BannerDisponible(tituloLobby, confirmados, minimoConfirmados)
@@ -131,7 +144,7 @@ fun ChatScreen(
                                 mensaje = "Sé la primera persona en escribir. Coordinen aquí los detalles del encuentro.",
                             )
                         }
-                        EntradaMensaje(false, borrador, onBorradorChange, onEnviar, onCompartirUbicacion)
+                        EntradaMensaje(false, borrador, onBorradorChange, onEnviar, onCompartirUbicacion, enviando)
                     }
                     is ChatUiState.Conversacion -> {
                         BannerDisponible(tituloLobby, confirmados, minimoConfirmados)
@@ -141,8 +154,10 @@ fun ChatScreen(
                             soloLectura = false,
                             onVotar = onVotar,
                             modifier = Modifier.weight(1f),
+                            cargarAnteriores = onCargarAnteriores,
+                            cargandoAnteriores = cargandoAnteriores,
                         )
-                        EntradaMensaje(false, borrador, onBorradorChange, onEnviar, onCompartirUbicacion)
+                        EntradaMensaje(false, borrador, onBorradorChange, onEnviar, onCompartirUbicacion, enviando)
                     }
                     is ChatUiState.SoloLectura -> {
                         Banner(
@@ -157,9 +172,20 @@ fun ChatScreen(
                             soloLectura = true,
                             onVotar = onVotar,
                             modifier = Modifier.weight(1f),
+                            cargarAnteriores = onCargarAnteriores,
+                            cargandoAnteriores = cargandoAnteriores,
                         )
-                        EntradaMensaje(true, "", onBorradorChange, onEnviar, onCompartirUbicacion)
+                        EntradaMensaje(true, "", onBorradorChange, onEnviar, onCompartirUbicacion, false)
                     }
+                }
+                val aviso = errorEnvio ?: errorActualizacion
+                if (aviso != null && state != ChatUiState.Error && state != ChatUiState.SinAcceso) {
+                    Text(
+                        text = aviso,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(vertical = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    )
                 }
             }
             selectorDemo?.invoke()
@@ -224,14 +250,19 @@ private fun Conversacion(
     soloLectura: Boolean,
     onVotar: (String, String) -> Unit,
     modifier: Modifier = Modifier,
+    cargarAnteriores: (() -> Unit)? = null,
+    cargandoAnteriores: Boolean = false,
 ) {
-    val horaInicial = mensajes.firstOrNull()?.hora
     val lista = rememberLazyListState()
-    var cantidadAnterior by remember { mutableIntStateOf(mensajes.size) }
-    LaunchedEffect(mensajes.size) {
-        if (mensajes.size > cantidadAnterior) lista.animateScrollToItem(encuestas.size)
-        cantidadAnterior = mensajes.size
+    val ultimo = mensajes.lastOrNull()
+    var ultimoVisto by remember { mutableStateOf(ultimo?.id) }
+    LaunchedEffect(ultimo?.id) {
+        if (ultimoVisto != ultimo?.id && (lista.firstVisibleItemIndex <= encuestas.size || ultimo?.esPropio == true)) {
+            lista.animateScrollToItem(encuestas.size)
+        }
+        ultimoVisto = ultimo?.id
     }
+    val dias = remember(mensajes) { mensajes.groupBy { it.fecha }.entries.reversed() }
     LazyColumn(
         state = lista,
         modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
@@ -242,16 +273,32 @@ private fun Conversacion(
         items(encuestas.asReversed(), key = { "encuesta-${it.id}" }) {
             Encuesta(it, soloLectura, onVotar)
         }
-        items(mensajes.asReversed(), key = { "mensaje-${it.id}" }) { Burbuja(it) }
-        if (horaInicial != null) {
-            item(key = "dia") {
+        dias.forEach { (fecha, mensajesDelDia) ->
+            items(mensajesDelDia.asReversed(), key = { "mensaje-${it.id}" }) { Burbuja(it) }
+            item(key = "dia-$fecha") {
+                val dia = when (fecha) {
+                    null -> "HOY · ${mensajesDelDia.first().hora.format(formatoHora)}"
+                    LocalDate.now() -> "HOY"
+                    else -> fecha.format(formatoDia)
+                }
                 Text(
-                    text = "HOY · ${horaInicial.format(formatoHora)}",
+                    text = dia,
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     style = MaterialTheme.typography.labelSmall,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+        if (cargarAnteriores != null) {
+            item(key = "historial") {
+                TextButton(
+                    onClick = cargarAnteriores,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    enabled = !cargandoAnteriores,
+                ) {
+                    Text(if (cargandoAnteriores) "Cargando mensajes anteriores…" else "Cargar mensajes anteriores")
+                }
             }
         }
     }
@@ -281,7 +328,9 @@ private fun Burbuja(mensaje: MensajeChatUi) {
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = if (mensaje.esPropio) "${mensaje.autor} · ${mensaje.hora.format(formatoHora)}" else mensaje.autor,
+                    text = if (mensaje.esPropio || mensaje.fecha != null) {
+                        "${mensaje.autor} · ${mensaje.hora.format(formatoHora)}"
+                    } else mensaje.autor,
                     style = MaterialTheme.typography.labelSmall,
                     color = colorAutor,
                 )
@@ -373,9 +422,11 @@ private fun EntradaMensaje(
     borrador: String,
     onBorradorChange: (String) -> Unit,
     onEnviar: () -> Unit,
-    onCompartirUbicacion: () -> Unit,
+    onCompartirUbicacion: (() -> Unit)?,
+    enviando: Boolean,
 ) {
     val colores = MaterialTheme.colorScheme
+    val puedeEnviar = !soloLectura && !enviando && borrador.isNotBlank()
     Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
         shape = FullShape,
@@ -383,12 +434,16 @@ private fun EntradaMensaje(
         border = BorderStroke(1.dp, colores.outlineVariant),
     ) {
         Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onCompartirUbicacion, enabled = !soloLectura) {
-                Icon(
-                    imageVector = Icons.Outlined.Place,
-                    contentDescription = "Compartir ubicación",
-                    tint = if (soloLectura) colores.outline else colores.primary,
-                )
+            if (onCompartirUbicacion != null) {
+                IconButton(onClick = onCompartirUbicacion, enabled = !soloLectura) {
+                    Icon(
+                        imageVector = Icons.Outlined.Place,
+                        contentDescription = "Compartir ubicación",
+                        tint = if (soloLectura) colores.outline else colores.primary,
+                    )
+                }
+            } else {
+                Spacer(Modifier.size(16.dp))
             }
             if (soloLectura) {
                 Text(
@@ -404,10 +459,11 @@ private fun EntradaMensaje(
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         .semantics { contentDescription = "Mensaje" },
                     singleLine = true,
+                    readOnly = enviando,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = colores.onSurface),
                     cursorBrush = SolidColor(colores.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = KeyboardActions(onSend = { if (borrador.isNotBlank()) onEnviar() }),
+                    keyboardActions = KeyboardActions(onSend = { if (puedeEnviar) onEnviar() }),
                     decorationBox = { campo ->
                         Box(contentAlignment = Alignment.CenterStart) {
                             if (borrador.isEmpty()) {
@@ -422,19 +478,25 @@ private fun EntradaMensaje(
                     },
                 )
             }
-            IconButton(onClick = onEnviar, enabled = !soloLectura && borrador.isNotBlank()) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Outlined.Send,
-                    contentDescription = "Enviar mensaje",
-                    tint = if (soloLectura || borrador.isBlank()) colores.outline else colores.primary,
-                )
+            IconButton(onClick = onEnviar, enabled = puedeEnviar) {
+                if (enviando) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp).semantics { contentDescription = "Enviando mensaje" },
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.Send,
+                        contentDescription = "Enviar mensaje",
+                        tint = if (puedeEnviar) colores.primary else colores.outline,
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun MensajeBloqueado(minimoConfirmados: Int) {
+private fun MensajeBloqueado(minimoConfirmados: Int, esperaConfirmados: Boolean) {
     val colores = MaterialTheme.colorScheme
     Box(
         modifier = Modifier.fillMaxSize().padding(bottom = 48.dp),
@@ -458,7 +520,9 @@ private fun MensajeBloqueado(minimoConfirmados: Int) {
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = "El chat estará disponible cuando el lobby alcance $minimoConfirmados personas confirmadas.",
+                text = if (esperaConfirmados) {
+                    "El chat estará disponible cuando el lobby alcance $minimoConfirmados personas confirmadas."
+                } else "El estado del lobby impide abrir la conversación.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = colores.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -494,7 +558,7 @@ private fun ChatCargando() {
 }
 
 @Composable
-private fun ChatError(onReintentar: () -> Unit) {
+private fun ChatError(onReintentar: () -> Unit, mensaje: String? = null) {
     val colores = MaterialTheme.colorScheme
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -532,7 +596,7 @@ private fun ChatError(onReintentar: () -> Unit) {
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = "No pudimos cargar los mensajes. Vuelve a intentarlo.",
+                    text = mensaje ?: "No pudimos cargar los mensajes. Vuelve a intentarlo.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = colores.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -642,6 +706,10 @@ private fun ErrorClaroPreview() = ChatPreview(ChatUiState.Error, darkTheme = fal
 @Preview(name = "Error Oscuro", widthDp = 360, heightDp = 696, showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
 private fun ErrorOscuroPreview() = ChatPreview(ChatUiState.Error, darkTheme = true)
+
+@Preview(name = "Sin acceso", widthDp = 360, heightDp = 696, showBackground = true)
+@Composable
+private fun SinAccesoPreview() = ChatPreview(ChatUiState.SinAcceso)
 
 @Preview(name = "Participando Claro", widthDp = 360, heightDp = 696, showBackground = true)
 @Composable

@@ -15,6 +15,7 @@ function compile(name, route) {
     const verifier = read("edge-functions/_shared/firebase-auth.js");
     const runtime = read("edge-functions/_shared/vp2-runtime.js");
     let source = sourceFor(name, route);
+    if (route.chat) source = read("edge-functions/_shared/vp2-chat.js") + "\n\n" + source;
     if (/revisor-local-prueba|admin-local-prueba/.test(source)) throw new Error(`Test UID in ${name}`);
     // Adapt the legacy request and let the outer transaction own commit and rollback.
     source = source.replace(/\brequest\.(params|data)\b/g, "vp2Request.$1");

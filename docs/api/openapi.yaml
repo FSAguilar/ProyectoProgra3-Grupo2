@@ -9,6 +9,117 @@ servers:
 security:
 - BearerAuth: []
 paths:
+  /functions/vp2-get-mensajes:
+    post:
+      security: []
+      tags: [Chat]
+      summary: Recuperar mensajes autorizados
+      operationId: vp2_get_mensajes
+      description: >
+        Enviar Content-Type application/json y firebaseToken con correo verificado en el cuerpo.
+        Solicitar la página reciente o indicar un solo cursor dentro de datos.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChatLecturaRequest'}
+            example: {firebaseToken: ID_TOKEN, datos: {lobbyId: LOBBY_ID, limit: 50}}
+      responses:
+        '200':
+          description: OK. Página ordenada. Un chat bloqueado devuelve solo metadatos de acceso.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload: {$ref: '#/components/schemas/ChatPagina'}
+        '400':
+          description: INVALID_DATA o MISSING_PARAMS.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vp2Envelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: EMAIL_NOT_VERIFIED, USER_INACTIVE o FORBIDDEN.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vp2Envelope'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
+  /functions/vp2-enviar-mensaje:
+    post:
+      security: []
+      tags: [Chat]
+      summary: Guardar un mensaje autorizado
+      operationId: vp2_enviar_mensaje
+      description: >
+        Enviar Content-Type application/json y firebaseToken con correo verificado en el cuerpo.
+        La identidad y la fecha se determinan en el servidor.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ChatEnvioRequest'}
+            example: {firebaseToken: ID_TOKEN, datos: {lobbyId: LOBBY_ID, mensajeId: '72fa4832-1982-4c7b-887b-aad4b7a3eded', texto: 'Hola equipo'}}
+      responses:
+        '200':
+          description: OK. Reintento idempotente con mismo autor, lobby, UUID y texto.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload: {$ref: '#/components/schemas/ChatMensaje'}
+        '201':
+          description: CREATED. Se confirmó la inserción del mensaje.
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/Vp2Envelope'
+                - type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        payload: {$ref: '#/components/schemas/ChatMensaje'}
+        '400':
+          description: INVALID_DATA, INVALID_MESSAGE o MISSING_PARAMS.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vp2Envelope'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403':
+          description: EMAIL_NOT_VERIFIED, USER_INACTIVE, FORBIDDEN, CHAT_BLOCKED o CHAT_READ_ONLY.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vp2Envelope'}
+        '404': {$ref: '#/components/responses/Vp2NotFound'}
+        '405': {$ref: '#/components/responses/Vp2Method'}
+        '409':
+          description: ALREADY_EXISTS. El identificador ya pertenece a otra operación.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vp2Envelope'}
+        '413': {$ref: '#/components/responses/Vp2Size'}
+        '429':
+          description: RATE_LIMITED. Se alcanzaron diez mensajes nuevos por minuto por cuenta.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Vp2Envelope'}
+        '503': {$ref: '#/components/responses/AuthUnavailable'}
   /functions/vp2-me:
     post:
       security: []
@@ -6073,6 +6184,82 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/EnvelopeProfile'}
   schemas:
+    ChatLecturaRequest:
+      allOf:
+      - $ref: '#/components/schemas/AuthenticatedRequest'
+      - type: object
+        properties:
+          datos:
+            type: object
+            required: [lobbyId]
+            not: {required: [antes, despues]}
+            properties:
+              lobbyId: {type: string, minLength: 1, maxLength: 128}
+              limit: {type: integer, minimum: 1, maximum: 100, default: 50}
+              antes:
+                allOf:
+                - $ref: '#/components/schemas/ChatCursor'
+                description: Usar cursorAnterior de una página previa. Comparación estrictamente menor.
+              despues:
+                allOf:
+                - $ref: '#/components/schemas/ChatCursor'
+                description: Usar cursorNuevo de una página previa. Comparación estrictamente mayor.
+    ChatEnvioRequest:
+      allOf:
+      - $ref: '#/components/schemas/AuthenticatedRequest'
+      - type: object
+        properties:
+          datos:
+            type: object
+            required: [lobbyId, mensajeId, texto]
+            properties:
+              lobbyId: {type: string, minLength: 1, maxLength: 128}
+              mensajeId: {type: string, format: uuid, description: UUID en minúsculas conservado durante reintentos.}
+              texto: {type: string, minLength: 1, maxLength: 2000, description: Se mide por puntos de código tras quitar espacios exteriores.}
+    ChatCursor:
+      type: object
+      required: [fechaHora, id]
+      properties:
+        fechaHora: {type: string, format: date-time, example: '2026-12-15T16:00:00.123Z'}
+        id: {type: string, format: uuid}
+    ChatMensaje:
+      type: object
+      required: [id, lobbyId, autorId, nombreAutor, texto, fechaHora]
+      properties:
+        id: {type: string, format: uuid}
+        lobbyId: {type: string}
+        autorId: {type: string}
+        nombreAutor: {type: string}
+        texto: {type: string}
+        fechaHora: {type: string, format: date-time, example: '2026-12-15T16:00:00.123Z'}
+    ChatPagina:
+      type: object
+      required: [acceso, tituloLobby, confirmados, minimoConfirmados, motivoBloqueo, mensajes, cursorAnterior, cursorNuevo, hayMas]
+      properties:
+        acceso: {type: string, enum: [ACTIVO, SOLO_LECTURA, BLOQUEADO]}
+        tituloLobby: {type: string}
+        confirmados: {type: integer, minimum: 0}
+        minimoConfirmados: {type: integer, minimum: 1, maximum: 6}
+        motivoBloqueo: {type: string, nullable: true, enum: [MINIMO, ESTADO, null]}
+        mensajes:
+          type: array
+          items: {$ref: '#/components/schemas/ChatMensaje'}
+          description: Orden ascendente por fechaHora e id. Vacío sin permiso de lectura.
+        cursorAnterior:
+          description: Primer mensaje de esta página o null si no contiene mensajes.
+          type: object
+          nullable: true
+          properties:
+            fechaHora: {type: string, format: date-time}
+            id: {type: string, format: uuid}
+        cursorNuevo:
+          description: Último mensaje de esta página o null si no contiene mensajes.
+          type: object
+          nullable: true
+          properties:
+            fechaHora: {type: string, format: date-time}
+            id: {type: string, format: uuid}
+        hayMas: {type: boolean, description: Quedan mensajes en la dirección solicitada.}
     Vp2Envelope:
       type: object
       required: [data]

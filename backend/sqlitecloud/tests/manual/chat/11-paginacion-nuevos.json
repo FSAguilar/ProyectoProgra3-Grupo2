@@ -1,0 +1,11 @@
+{
+  "firebaseToken": "ID_TOKEN",
+  "datos": {
+    "lobbyId": "LOBBY_ID",
+    "limit": 2,
+    "despues": {
+      "fechaHora": "2026-12-15T16:00:00.123Z",
+      "id": "72fa4832-1982-4c7b-887b-aad4b7a3eded"
+    }
+  }
+}
