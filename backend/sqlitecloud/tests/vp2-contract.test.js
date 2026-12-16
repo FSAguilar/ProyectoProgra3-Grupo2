@@ -165,6 +165,85 @@ test("query and body cannot change ownership; partial editing preserves location
     assert.deepEqual({ ...saved }, { titulo: "Nuevo", latitud: -16, fechaHora: "2099-12-01T10:00:00", direccion: "Dirección" });
 });
 
+test("editar un lobby aprobado conserva su historial y exige una nueva aprobación", async (t) => {
+    const { db, user, lobby, invoke } = setup(t);
+    user("organizador");
+    user("participante");
+    user("revisor", "REVISOR");
+    lobby("editado", { status: "PENDIENTE_MODERACION", capacity: 2 });
+
+    const id = "editado";
+    const editar = (datos = {}) => invoke("actualizar-lobby", "organizador", {
+        id, categoriaId: "cat", titulo: "Título", descripcion: "Descripción", cupoMaximo: 2,
+        tipoAcceso: "AUTOMATICO", visibilidad: "PUBLICO", nivel: "PRINCIPIANTE", ...datos,
+    });
+    const aprobar = () => invoke("revisar-lobby", "revisor", { id, aprobar: true });
+    const explorar = async () => (await invoke("get-lobbies-publicos-activos", "participante")).data.payload.map(l => l.id);
+
+    assert.equal((await aprobar()).data.payload.estado, "ACTIVO");
+    assert.equal((await invoke("crear-participacion", "participante", { lobbyId: id })).data.payload.estado, "CONFIRMADA");
+    assert.equal((await invoke("enviar-mensaje", "participante", {
+        lobbyId: id, mensajeId: chatId(91), texto: "Historial que debe conservarse",
+    })).status, 201);
+    assert.deepEqual(await explorar(), [id]);
+
+    const antes = db.prepare("SELECT * FROM participaciones WHERE lobbyId = ?").all(id);
+    const original = db.prepare("SELECT * FROM lobbies WHERE id = ?").get(id);
+    assert.equal((await editar({ titulo: "  Título  ", estado: "LLENO" })).data.payload.estado, "ACTIVO");
+    assert.deepEqual(db.prepare("SELECT * FROM lobbies WHERE id = ?").get(id), original);
+
+    assert.equal((await editar({ descripcion: "Descripción corregida" })).data.payload.estado, "PENDIENTE_MODERACION");
+    assert.deepEqual(await explorar(), []);
+    assert.deepEqual(db.prepare("SELECT * FROM participaciones WHERE lobbyId = ?").all(id), antes);
+    assert.equal(db.prepare("SELECT texto FROM mensajes WHERE lobbyId = ?").get(id).texto, "Historial que debe conservarse");
+
+    assert.equal((await aprobar()).data.payload.estado, "ACTIVO");
+    assert.deepEqual(await explorar(), [id]);
+    assert.equal((await invoke("get-mensajes", "participante", { lobbyId: id })).data.payload.mensajes[0].id, chatId(91));
+});
+
+test("volver a aprobar respeta el cupo actual y las transiciones automáticas no envían a revisión", async (t) => {
+    const { db, user, lobby, invoke } = setup(t);
+    user("organizador");
+    user("participante");
+    user("revisor", "REVISOR");
+    const id = "capacidad";
+    lobby(id);
+    const unirse = () => invoke("crear-participacion", "participante", { lobbyId: id });
+    const cancelarInscripcion = () => invoke("actualizar-participacion", "participante", { lobbyId: id });
+    const estado = () => db.prepare("SELECT estado FROM lobbies WHERE id = ?").get(id).estado;
+    const editar = (titulo) => invoke("actualizar-lobby", "organizador", {
+        id, categoriaId: "cat", titulo, descripcion: "Descripción", cupoMaximo: 1,
+        tipoAcceso: "AUTOMATICO", visibilidad: "PUBLICO", nivel: "PRINCIPIANTE",
+    });
+    const aprobar = () => invoke("revisar-lobby", "revisor", { id, aprobar: true });
+
+    assert.equal((await unirse()).status, 201);
+    assert.equal(estado(), "LLENO");
+    assert.equal((await editar("Título")).data.payload.estado, "LLENO");
+    assert.equal((await editar("Edición con el lobby lleno")).data.payload.estado, "PENDIENTE_MODERACION");
+    assert.equal((await aprobar()).data.payload.estado, "LLENO");
+    assert.equal((await cancelarInscripcion()).status, 200);
+    assert.equal(estado(), "ACTIVO");
+    const reincorporacion = await unirse();
+    assert.equal(reincorporacion.status, 200);
+    assert.equal(reincorporacion.data.payload.estado, "CONFIRMADA");
+    assert.equal((await editar("Segunda edición")).data.payload.estado, "PENDIENTE_MODERACION");
+    assert.equal((await cancelarInscripcion()).status, 200);
+    assert.equal(estado(), "PENDIENTE_MODERACION");
+    assert.equal((await aprobar()).data.payload.estado, "ACTIVO");
+
+    for (const prohibido of ["EN_PROCESO", "FINALIZADO"]) {
+        db.prepare("UPDATE lobbies SET estado = ? WHERE id = ?").run(prohibido, id);
+        assert.equal((await editar("Edición no permitida")).data.code, "INVALID_STATE");
+        assert.equal(estado(), prohibido);
+    }
+    db.prepare("UPDATE lobbies SET estado = 'BLOQUEADO', canceladoEn = ? WHERE id = ?")
+        .run("2026-12-15T00:00:00.000Z", id);
+    assert.equal((await editar("Edición no permitida")).data.code, "INVALID_STATE");
+    assert.equal(estado(), "BLOQUEADO");
+});
+
 test("participation keeps invitation, organizer, capacity, cancel and purge rules", async (t) => {
     const { db, user, lobby, invoke } = setup(t);
     for (const id of ["organizador", "primera", "segunda", "tercera"]) user(id);
