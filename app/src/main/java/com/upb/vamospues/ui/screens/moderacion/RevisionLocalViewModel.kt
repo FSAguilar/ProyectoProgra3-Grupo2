@@ -18,28 +18,36 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class RevisionLocalUiState(val aviso: String, val pendientes: List<PublicacionPendiente> = emptyList())
+data class RevisionLocalUiState(
+    val aviso: String,
+    val pendientes: List<PublicacionPendiente> = emptyList(),
+    val cargando: Boolean = false,
+    val error: Boolean = false,
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class RevisionLocalViewModel(
     private val repository: LobbiesRepository,
     identidad: IdentidadLocal,
 ) : ViewModel() {
-    val uiState = identidad.observarUsuarioActual().flatMapLatest { usuario ->
+    private val recarga = MutableStateFlow(0)
+    val uiState = combine(identidad.observarUsuarioActual(), recarga) { usuario, _ -> usuario }.flatMapLatest { usuario ->
         val puedeRevisar = usuario != null &&
             (usuario.rol == RolUsuario.REVISOR || usuario.rol == RolUsuario.ADMINISTRADOR) &&
             usuario.estado == EstadoCuenta.ACTIVA
 
         if (!puedeRevisar) {
-            flowOf(RevisionLocalUiState("No tienes autorización para revisar lobbies."))
+            flowOf(RevisionLocalUiState("No tienes autorización para revisar lobbies.", error = true))
         } else {
             repository.observarPendientesRevision().map { resultado ->
                 when (resultado) {
-                    is Resultado.Error -> RevisionLocalUiState(resultado.mensaje)
+                    is Resultado.Error -> RevisionLocalUiState(resultado.mensaje, error = true)
                     is Resultado.Exito -> {
                         val pendientes = resultado.datos
                         RevisionLocalUiState(
@@ -48,9 +56,9 @@ class RevisionLocalViewModel(
                         )
                     }
                 }
-            }
+            }.onStart { emit(RevisionLocalUiState("Cargando…", cargando = true)) }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RevisionLocalUiState("Cargando…"))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RevisionLocalUiState("Cargando…", cargando = true))
 
     private val estadoMensaje = MutableStateFlow<String?>(null)
     val mensaje = estadoMensaje.asStateFlow()
@@ -58,7 +66,9 @@ class RevisionLocalViewModel(
     val enviando = estadoEnvio.asStateFlow()
     private var comando: Job? = null
 
-    fun revisar(id: String, aprobar: Boolean) {
+    fun recargar() { recarga.value += 1 }
+
+    fun revisar(id: String, aprobar: Boolean, motivo: String? = null) {
         if (comando?.isActive == true) return
         if (id.isBlank() || uiState.value.pendientes.none { it.id == id }) {
             estadoMensaje.value = "La publicación ya no está disponible para revisión."
@@ -68,7 +78,10 @@ class RevisionLocalViewModel(
         estadoEnvio.value = true
         comando = viewModelScope.launch {
             try {
-                estadoMensaje.value = (repository.revisarLobby(id, aprobar) as? Resultado.Error)?.mensaje
+                estadoMensaje.value = when (val resultado = repository.revisarLobby(id, aprobar, motivo)) {
+                    is Resultado.Error -> resultado.mensaje
+                    is Resultado.Exito -> if (aprobar) "Publicación aprobada" else "Publicación rechazada"
+                }
             } finally {
                 estadoEnvio.value = false
             }

@@ -48,6 +48,7 @@ data class DetalleLobbyUi(
     val cupoMaximo: Int,
     val participantes: List<ParticipanteUi>?,
     val nombreUsuarioActual: String,
+    val cancelado: Boolean = false,
 ) {
     val cuposDisponibles: Int get() = (cupoMaximo - confirmados).coerceAtLeast(0)
 }

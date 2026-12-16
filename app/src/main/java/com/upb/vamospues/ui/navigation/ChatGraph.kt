@@ -25,9 +25,14 @@ import androidx.navigation.navArgument
 import androidx.navigation.compose.composable
 import com.upb.vamospues.Config
 import com.upb.vamospues.data.FakeData
+import com.upb.vamospues.data.remote.vamospues.moderacion.TipoContenido
+import com.upb.vamospues.ui.screens.reportar.ReporteRemotoSheet
 import com.upb.vamospues.data.VamosPuesDependencias
 import com.upb.vamospues.model.enums.EstadoParticipacion
 import com.upb.vamospues.model.estado.Finalizado
+import com.upb.vamospues.model.estado.Activo
+import com.upb.vamospues.model.estado.EnProceso
+import com.upb.vamospues.model.estado.Lleno
 import com.upb.vamospues.ui.components.DemoEstadoSelector
 import com.upb.vamospues.ui.screens.chat.ChatScreen
 import com.upb.vamospues.ui.screens.chat.ChatUiState
@@ -46,8 +51,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val MinimoConfirmados = 6
-private const val ConfirmadosDemoBloqueado = 4
+private const val MinimoConfirmados = 1
+private const val ConfirmadosDemoBloqueado = 0
 private const val DemoraReintentoMs = 850L
 
 fun NavGraphBuilder.chatGraph(
@@ -90,6 +95,7 @@ private fun ChatDestinoReal(entrada: NavBackStackEntry, lobbyId: String, onVolve
     }
     val modelo: ChatViewModel = viewModel(viewModelStoreOwner = entrada, factory = factory)
     val estado by modelo.uiState.collectAsStateWithLifecycle()
+    var reporteId by remember(estado.estado is ChatUiState.SinAcceso) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(entrada, modelo, contexto) {
         entrada.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -135,7 +141,6 @@ private fun ChatDestinoReal(entrada: NavBackStackEntry, lobbyId: String, onVolve
         state = estado.estado,
         tituloLobby = estado.tituloLobby,
         confirmados = estado.confirmados,
-        minimoConfirmados = estado.minimoConfirmados,
         borrador = estado.borrador,
         onBorradorChange = modelo::cambiarBorrador,
         onEnviar = modelo::enviar,
@@ -149,19 +154,29 @@ private fun ChatDestinoReal(entrada: NavBackStackEntry, lobbyId: String, onVolve
         errorActualizacion = estado.errorActualizacion,
         onCargarAnteriores = if (estado.hayAnteriores) modelo::cargarAnteriores else null,
         cargandoAnteriores = estado.cargandoAnteriores,
+        lobbyCancelado = estado.lobbyCancelado,
+        onReportarMensaje = { reporteId = it },
     )
+    reporteId?.let { ReporteRemotoSheet(TipoContenido.MENSAJE, it) { reporteId = null } }
 }
 
 @Composable
 private fun ChatDestinoDemo(lobbyId: String, onVolver: () -> Unit) {
     val lobby = remember(lobbyId) { FakeData.lobbies.firstOrNull { it.id == lobbyId } }
-    val confirmados = lobby?.participaciones?.count { it.estado == EstadoParticipacion.CONFIRMADA } ?: 0
+    val confirmados = lobby?.participaciones?.count { it.estado == EstadoParticipacion.CONFIRMADA && it.participante.id != lobby.organizador.id } ?: 0
     val conversacionDemo = remember { ChatUiState.Conversacion(mensajesChatDemo, listOf(encuestaChatDemo)) }
     val soloLecturaDemo = remember { ChatUiState.SoloLectura(mensajesChatDemo, listOf(encuestaChatDemo)) }
+    val estadoLobby = lobby?.estadoActual
+    val habilitado = estadoLobby is Activo || estadoLobby is Lleno || estadoLobby is EnProceso
+    val usuario = FakeData.usuarioActual
+    val accesoDemo = lobby?.organizador?.id == usuario.id || lobby?.participaciones.orEmpty().any {
+        it.participante.id == usuario.id && it.estado == EstadoParticipacion.CONFIRMADA
+    }
     val estadoPorDefecto = when {
         lobby == null -> ChatUiState.Error
-        lobby.estadoActual is Finalizado -> soloLecturaDemo
-        confirmados < MinimoConfirmados -> ChatUiState.Bloqueado
+        !accesoDemo -> ChatUiState.SinAcceso
+        estadoLobby is Finalizado -> soloLecturaDemo
+        !habilitado || confirmados < MinimoConfirmados -> ChatUiState.Bloqueado
         else -> conversacionDemo
     }
 
@@ -179,6 +194,7 @@ private fun ChatDestinoDemo(lobbyId: String, onVolver: () -> Unit) {
             "Solo lectura" to soloLecturaDemo,
             "Cargando" to ChatUiState.Cargando,
             "Error" to ChatUiState.Error,
+            "Sin acceso" to ChatUiState.SinAcceso,
         )
     }
 
@@ -194,7 +210,6 @@ private fun ChatDestinoDemo(lobbyId: String, onVolver: () -> Unit) {
         state = state,
         tituloLobby = lobby?.titulo.orEmpty(),
         confirmados = if (state == ChatUiState.Bloqueado && Config.modoDemoEnUi()) ConfirmadosDemoBloqueado else confirmados,
-        minimoConfirmados = MinimoConfirmados,
         borrador = borrador,
         onBorradorChange = { borrador = it },
         onEnviar = {
@@ -227,6 +242,7 @@ private fun ChatDestinoDemo(lobbyId: String, onVolver: () -> Unit) {
         },
         snackbarHostState = snackbar,
         onVolver = onVolver,
+        esperaConfirmados = state == ChatUiState.Bloqueado && (habilitado || estadoPorDefecto != ChatUiState.Bloqueado),
         selectorDemo = if (Config.modoDemoEnUi()) {
             {
                 DemoEstadoSelector(

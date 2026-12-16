@@ -3,6 +3,9 @@ package com.upb.vamospues.ui.screens.chat
 import android.content.res.Configuration
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,11 +16,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -36,6 +41,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -52,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -78,7 +86,6 @@ import java.util.Locale
 private val formatoHora = DateTimeFormatter.ofPattern("HH:mm")
 private val formatoDia = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.forLanguageTag("es"))
 private val AltoEsqueleto = 120.dp
-private const val OpacidadBurbujaEnviada = 0.94f
 private const val OpacidadBannerSoloLectura = 0.65f
 private const val OpacidadEsqueleto = 0.65f
 
@@ -87,7 +94,6 @@ fun ChatScreen(
     state: ChatUiState,
     tituloLobby: String,
     confirmados: Int,
-    minimoConfirmados: Int,
     borrador: String,
     onBorradorChange: (String) -> Unit,
     onEnviar: () -> Unit,
@@ -103,6 +109,8 @@ fun ChatScreen(
     errorActualizacion: String? = null,
     onCargarAnteriores: (() -> Unit)? = null,
     cargandoAnteriores: Boolean = false,
+    lobbyCancelado: Boolean = false,
+    onReportarMensaje: ((String) -> Unit)? = null,
 ) {
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val accionVolver: () -> Unit = onVolver ?: { backDispatcher?.onBackPressed() }
@@ -118,7 +126,7 @@ fun ChatScreen(
         },
         snackbarHost = { if (snackbarHostState != null) SnackbarHost(snackbarHostState) },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
                 when (state) {
                     ChatUiState.Cargando -> ChatCargando()
@@ -127,17 +135,17 @@ fun ChatScreen(
                     ChatUiState.Bloqueado -> {
                         Banner(
                             titulo = tituloLobby,
-                            texto = if (esperaConfirmados) "$confirmados confirmados · Se activa con $minimoConfirmados"
+                            texto = if (esperaConfirmados) "Sin participantes confirmados"
                                 else "Chat bloqueado",
                             icono = Icons.Outlined.Lock,
                         )
-                        MensajeBloqueado(minimoConfirmados, esperaConfirmados)
+                        MensajeBloqueado(esperaConfirmados)
                     }
                     ChatUiState.SinMensajes -> {
-                        BannerDisponible(tituloLobby, confirmados, minimoConfirmados)
+                        BannerDisponible(tituloLobby, confirmados)
                         Box(
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
+                            contentAlignment = Alignment.TopCenter,
                         ) {
                             EstadoVacioCard(
                                 titulo = "Todo listo para conversar",
@@ -147,7 +155,7 @@ fun ChatScreen(
                         EntradaMensaje(false, borrador, onBorradorChange, onEnviar, onCompartirUbicacion, enviando)
                     }
                     is ChatUiState.Conversacion -> {
-                        BannerDisponible(tituloLobby, confirmados, minimoConfirmados)
+                        BannerDisponible(tituloLobby, confirmados)
                         Conversacion(
                             mensajes = state.mensajes,
                             encuestas = state.encuestas,
@@ -156,13 +164,18 @@ fun ChatScreen(
                             modifier = Modifier.weight(1f),
                             cargarAnteriores = onCargarAnteriores,
                             cargandoAnteriores = cargandoAnteriores,
+                            onReportarMensaje = onReportarMensaje,
                         )
                         EntradaMensaje(false, borrador, onBorradorChange, onEnviar, onCompartirUbicacion, enviando)
                     }
                     is ChatUiState.SoloLectura -> {
                         Banner(
-                            titulo = "Solo lectura · Lobby finalizado",
-                            texto = "Puedes consultar la conversación",
+                            titulo = tituloLobby,
+                            texto = when {
+                                esperaConfirmados -> "Solo lectura · Se reactivará al confirmar un participante"
+                                lobbyCancelado -> "Solo lectura · Lobby cancelado"
+                                else -> "Solo lectura · Lobby finalizado"
+                            },
                             icono = Icons.Outlined.Lock,
                             soloLectura = true,
                         )
@@ -174,6 +187,7 @@ fun ChatScreen(
                             modifier = Modifier.weight(1f),
                             cargarAnteriores = onCargarAnteriores,
                             cargandoAnteriores = cargandoAnteriores,
+                            onReportarMensaje = onReportarMensaje,
                         )
                         EntradaMensaje(true, "", onBorradorChange, onEnviar, onCompartirUbicacion, false)
                     }
@@ -194,8 +208,8 @@ fun ChatScreen(
 }
 
 @Composable
-private fun BannerDisponible(titulo: String, confirmados: Int, minimo: Int) {
-    Banner(titulo, "$confirmados confirmados · Mínimo: $minimo", Icons.Outlined.Groups)
+private fun BannerDisponible(titulo: String, confirmados: Int) {
+    Banner(titulo, if (confirmados == 1) "1 participante confirmado" else "$confirmados participantes confirmados", Icons.Outlined.Groups)
 }
 
 @Composable
@@ -252,6 +266,7 @@ private fun Conversacion(
     modifier: Modifier = Modifier,
     cargarAnteriores: (() -> Unit)? = null,
     cargandoAnteriores: Boolean = false,
+    onReportarMensaje: ((String) -> Unit)? = null,
 ) {
     val lista = rememberLazyListState()
     val ultimo = mensajes.lastOrNull()
@@ -265,16 +280,20 @@ private fun Conversacion(
     val dias = remember(mensajes) { mensajes.groupBy { it.fecha }.entries.reversed() }
     LazyColumn(
         state = lista,
-        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = modifier.fillMaxWidth().padding(top = 8.dp).clipToBounds()
+            .semantics { liveRegion = LiveRegionMode.Polite },
         reverseLayout = true,
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top),
-        contentPadding = PaddingValues(vertical = 16.dp),
+        contentPadding = PaddingValues(vertical = 8.dp),
     ) {
         items(encuestas.asReversed(), key = { "encuesta-${it.id}" }) {
             Encuesta(it, soloLectura, onVotar)
         }
         dias.forEach { (fecha, mensajesDelDia) ->
-            items(mensajesDelDia.asReversed(), key = { "mensaje-${it.id}" }) { Burbuja(it) }
+            itemsIndexed(mensajesDelDia.asReversed(), key = { _, mensaje -> "mensaje-${mensaje.id}" }) { indice, mensaje ->
+                val anterior = mensajesDelDia.getOrNull(mensajesDelDia.lastIndex - indice - 1)
+                Burbuja(mensaje, iniciaGrupoChat(anterior, mensaje), onReportarMensaje?.let { reportar -> { reportar(mensaje.id) } })
+            }
             item(key = "dia-$fecha") {
                 val dia = when (fecha) {
                     null -> "HOY · ${mensajesDelDia.first().hora.format(formatoHora)}"
@@ -283,7 +302,7 @@ private fun Conversacion(
                 }
                 Text(
                     text = dia,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.labelSmall,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -304,41 +323,70 @@ private fun Conversacion(
     }
 }
 
-@Composable
-private fun Burbuja(mensaje: MensajeChatUi) {
-    val colores = MaterialTheme.colorScheme
-    val fondo = if (mensaje.esPropio) {
-        colores.primaryContainer.copy(alpha = OpacidadBurbujaEnviada)
-    } else {
-        colores.surface
-    }
-    val borde = if (mensaje.esPropio) null else BorderStroke(1.dp, colores.outlineVariant.copy(alpha = 0.5f))
-    val colorAutor = if (mensaje.esPropio) colores.onPrimaryContainer else colores.primary
-    val colorTexto = if (mensaje.esPropio) colores.onPrimaryContainer else colores.onSurface
+internal fun iniciaGrupoChat(anterior: MensajeChatUi?, mensaje: MensajeChatUi): Boolean =
+    anterior == null || anterior.fecha != mensaje.fecha || anterior.autorId != mensaje.autorId ||
+        anterior.esPropio != mensaje.esPropio ||
+        mensaje.hora.toSecondOfDay() - anterior.hora.toSecondOfDay() !in 0..300
 
-    Box(
+internal fun indiceColorAutor(autorId: String, cantidad: Int): Int = Math.floorMod(autorId.hashCode(), cantidad)
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Burbuja(mensaje: MensajeChatUi, inicioGrupo: Boolean, onReportar: (() -> Unit)?) {
+    val colores = MaterialTheme.colorScheme
+    val fondo = if (mensaje.esPropio) colores.primaryContainer else colores.surface
+    val texto = if (mensaje.esPropio) colores.onPrimaryContainer else colores.onSurface
+    val paleta = listOf(colores.primary, colores.tertiary, colores.secondary,
+        colores.onTertiaryContainer, colores.onSecondaryContainer, colores.error, colores.onSurface)
+    val candidato = paleta[indiceColorAutor(mensaje.autorId, paleta.size)]
+    val luminosidades = listOf(candidato.luminance(), fondo.luminance()).sorted()
+    val colorAutor = if ((luminosidades[1] + 0.05f) / (luminosidades[0] + 0.05f) >= 4.5f) candidato else texto
+    var menu by remember { mutableStateOf(false) }
+    val acciones = if (onReportar != null && !mensaje.esPropio) {
+        Modifier.heightIn(min = 48.dp).combinedClickable(
+            onClick = { menu = true }, onLongClick = { menu = true },
+            onClickLabel = "Opciones del mensaje", onLongClickLabel = "Opciones del mensaje",
+        )
+    } else Modifier
+    Row(
         modifier = Modifier.fillMaxWidth(),
-        contentAlignment = if (mensaje.esPropio) Alignment.CenterEnd else Alignment.CenterStart,
+        horizontalArrangement = if (mensaje.esPropio) Arrangement.End else Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(if (mensaje.esPropio) 0.83f else 0.9f),
-            color = fondo,
-            shape = MaterialTheme.shapes.medium,
-            border = borde,
-        ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = if (mensaje.esPropio || mensaje.fecha != null) {
-                        "${mensaje.autor} · ${mensaje.hora.format(formatoHora)}"
-                    } else mensaje.autor,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colorAutor,
-                )
-                Text(
-                    text = mensaje.texto,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colorTexto,
-                )
+        if (!mensaje.esPropio) {
+            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
+                if (inicioGrupo) Surface(Modifier.fillMaxSize(), shape = FullShape, color = fondo) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            mensaje.autor.trim().split(' ').filter(String::isNotBlank).take(2)
+                                .joinToString("") { it.take(1).uppercase() },
+                            style = MaterialTheme.typography.labelSmall, color = colorAutor,
+                        )
+                    }
+                }
+            }
+        }
+        Box {
+            Surface(
+                modifier = Modifier.fillMaxWidth(if (mensaje.esPropio) 0.83f else 0.92f).then(acciones),
+                color = fondo, shape = if (inicioGrupo) MaterialTheme.shapes.large else MaterialTheme.shapes.medium,
+            ) {
+                Column(Modifier.padding(8.dp)) {
+                    if (inicioGrupo) {
+                        Text(
+                            if (mensaje.organizador) "${mensaje.autor} · Organizador" else mensaje.autor,
+                            style = MaterialTheme.typography.labelMedium, color = colorAutor,
+                        )
+                    }
+                    Text(mensaje.texto, style = MaterialTheme.typography.bodyMedium, color = texto)
+                    Text(mensaje.hora.format(formatoHora), Modifier.align(Alignment.End),
+                        style = MaterialTheme.typography.labelSmall, color = texto)
+                }
+            }
+            if (onReportar != null && !mensaje.esPropio) {
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text("Reportar mensaje") }, onClick = { menu = false; onReportar() })
+                }
             }
         }
     }
@@ -429,9 +477,8 @@ private fun EntradaMensaje(
     val puedeEnviar = !soloLectura && !enviando && borrador.isNotBlank()
     Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        shape = FullShape,
-        color = colores.surface,
-        border = BorderStroke(1.dp, colores.outlineVariant),
+        shape = MaterialTheme.shapes.medium,
+        color = colores.surfaceContainer,
     ) {
         Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onCompartirUbicacion != null) {
@@ -496,11 +543,11 @@ private fun EntradaMensaje(
 }
 
 @Composable
-private fun MensajeBloqueado(minimoConfirmados: Int, esperaConfirmados: Boolean) {
+private fun MensajeBloqueado(esperaConfirmados: Boolean) {
     val colores = MaterialTheme.colorScheme
     Box(
-        modifier = Modifier.fillMaxSize().padding(bottom = 48.dp),
-        contentAlignment = Alignment.Center,
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+        contentAlignment = Alignment.TopCenter,
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp),
@@ -514,14 +561,14 @@ private fun MensajeBloqueado(minimoConfirmados: Int, esperaConfirmados: Boolean)
                 tint = colores.primary,
             )
             Text(
-                text = "Aún no se activa",
+                text = if (esperaConfirmados) "Aún no se activa" else "Chat bloqueado",
                 style = MaterialTheme.typography.headlineSmall,
                 color = colores.onSurface,
                 textAlign = TextAlign.Center,
             )
             Text(
                 text = if (esperaConfirmados) {
-                    "El chat estará disponible cuando el lobby alcance $minimoConfirmados personas confirmadas."
+                    "El chat estará disponible cuando se confirme el primer participante."
                 } else "El estado del lobby impide abrir la conversación.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = colores.onSurfaceVariant,
@@ -615,7 +662,7 @@ private fun ChatError(onReintentar: () -> Unit, mensaje: String? = null) {
 }
 
 internal val mensajesChatDemo = listOf(
-    MensajeChatUi("llegada", "Lucía · organizadora", "¡Nos vemos en la puerta 2!\nEstá junto al kiosco.", LocalTime.of(18, 20), false),
+    MensajeChatUi("llegada", "Lucía", "¡Nos vemos en la puerta 2!\nEstá junto al kiosco.", LocalTime.of(18, 20), false, autorId = "lucia", organizador = true),
     MensajeChatUi("respuesta", "Tú", "¡Perfecto! Llego en 10 minutos.", LocalTime.of(18, 22), true),
 )
 
@@ -634,7 +681,7 @@ internal val encuestaChatDemo = EncuestaChatUi(
 private fun ChatPreview(
     state: ChatUiState,
     darkTheme: Boolean = false,
-    confirmados: Int = if (state == ChatUiState.Bloqueado) 4 else 8,
+    confirmados: Int = if (state == ChatUiState.Bloqueado) 0 else 8,
 ) {
     MyApplicationTheme(darkTheme = darkTheme) {
         AuroraBackground(modifier = Modifier.fillMaxSize()) {
@@ -642,7 +689,6 @@ private fun ChatPreview(
                 state = state,
                 tituloLobby = "Fútbol al caer la tarde",
                 confirmados = confirmados,
-                minimoConfirmados = 6,
                 borrador = "",
                 onBorradorChange = {},
                 onEnviar = {},

@@ -22,6 +22,8 @@ data class PaginaChat(
     val cursorAnterior: CursorChat?,
     val cursorNuevo: CursorChat?,
     val hayMas: Boolean,
+    val organizadorId: String? = null,
+    val lobbyCancelado: Boolean = false,
 )
 
 sealed interface RespuestaChat<out T> {

@@ -69,6 +69,7 @@ fun ReportarLobbySheet(
     onEnviar: () -> Unit,
     onCerrar: () -> Unit,
     selectorDemo: (@Composable () -> Unit)? = null,
+    tituloFormulario: String = "Reportar lobby",
 ) {
     val enviando by rememberUpdatedState(state.enviando)
     val sheetState = rememberModalBottomSheetState(
@@ -97,6 +98,7 @@ fun ReportarLobbySheet(
                 }
             },
             selectorDemo = selectorDemo,
+            tituloFormulario = tituloFormulario,
         )
     }
 }
@@ -111,6 +113,7 @@ fun ReportarLobbyContenido(
     onCerrar: () -> Unit,
     modifier: Modifier = Modifier,
     selectorDemo: (@Composable () -> Unit)? = null,
+    tituloFormulario: String = "Reportar lobby",
 ) {
     Column(
         modifier = modifier
@@ -121,7 +124,7 @@ fun ReportarLobbyContenido(
         if (state.envio == EnvioReporte.ENVIADO) {
             ReporteEnviado(onCerrar)
         } else {
-            FormularioReporte(state, onMotivoChange, onDetalleChange, onEnviar)
+            FormularioReporte(state, onMotivoChange, onDetalleChange, onEnviar, tituloFormulario)
         }
     }
 }
@@ -142,10 +145,11 @@ private fun FormularioReporte(
     onMotivoChange: (MotivoReporte) -> Unit,
     onDetalleChange: (String) -> Unit,
     onEnviar: () -> Unit,
+    tituloFormulario: String,
 ) {
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp)) {
         Text(
-            text = "Reportar lobby",
+            text = tituloFormulario,
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier
@@ -225,7 +229,7 @@ private fun FormularioReporte(
         Spacer(Modifier.height(16.dp))
         if (state.envio == EnvioReporte.ERROR) {
             Text(
-                text = "No se envió. Conservamos tu selección.",
+                text = state.mensajeError ?: "No se envió. Conservamos tu selección.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

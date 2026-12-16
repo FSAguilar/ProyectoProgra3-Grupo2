@@ -176,7 +176,7 @@ const denied = await vp2RequireActive(auth.uid);
 if (denied) return denied;
 const vp2Request = { params: { ...datos }, data: datos };
 return (async () => {
-const CHAT_MINIMO_BASE = 6;
+const CHAT_MINIMO_CONFIRMADOS = 1;
 const CHAT_LIMITE_PREDETERMINADO = 50;
 const CHAT_LIMITE_MAXIMO = 100;
 const CHAT_MAXIMO_TEXTO = 2000;
@@ -200,9 +200,9 @@ function chatCursorValido(cursor) {
 
 async function chatAcceso(lobbyId, uid) {
     const [lobby] = await connection.sql(
-        `SELECT l.titulo, l.organizadorId, l.estado, l.cupoMaximo,
+        `SELECT l.titulo, l.organizadorId, l.estado, l.canceladoEn,
                 (SELECT COUNT(*) FROM participaciones p
-                 WHERE p.lobbyId = l.id AND p.estado = 'CONFIRMADA') AS confirmados,
+                 WHERE p.lobbyId = l.id AND p.estado = 'CONFIRMADA' AND p.usuarioId <> l.organizadorId) AS confirmados,
                 (SELECT estado FROM participaciones p
                  WHERE p.lobbyId = l.id AND p.usuarioId = ?) AS participacion
          FROM lobbies l WHERE l.id = ?`,
@@ -212,13 +212,18 @@ async function chatAcceso(lobbyId, uid) {
     if (lobby.organizadorId !== uid && lobby.participacion !== "CONFIRMADA") {
         return { error: vp2Result(403, "FORBIDDEN", "No tienes acceso a este chat") };
     }
-    // El organizador no puede inscribirse. Una fila histórica confirmada sí ocupa una plaza.
-    const minimoConfirmados = Math.min(CHAT_MINIMO_BASE, lobby.cupoMaximo);
+    const minimoConfirmados = CHAT_MINIMO_CONFIRMADOS;
     const habilitado = ["ACTIVO", "LLENO", "EN_PROCESO"].includes(lobby.estado);
-    const acceso = lobby.estado === "FINALIZADO" ? "SOLO_LECTURA"
-        : habilitado && lobby.confirmados >= minimoConfirmados ? "ACTIVO" : "BLOQUEADO";
-    return { acceso, tituloLobby: lobby.titulo, confirmados: lobby.confirmados, minimoConfirmados,
-        motivoBloqueo: acceso !== "BLOQUEADO" ? null : habilitado ? "MINIMO" : "ESTADO" };
+    const espera = habilitado && lobby.confirmados < minimoConfirmados;
+    const [historial] = espera ? await connection.sql(
+        "SELECT 1 AS existe FROM mensajes WHERE lobbyId = ? LIMIT 1", lobbyId,
+    ) : [];
+    const motivoBloqueo = lobby.canceladoEn ? "CANCELADO" : espera ? "MINIMO" :
+        !habilitado && lobby.estado !== "FINALIZADO" ? "ESTADO" : null;
+    const acceso = lobby.canceladoEn || lobby.estado === "FINALIZADO" || historial ? "SOLO_LECTURA"
+        : habilitado && !espera ? "ACTIVO" : "BLOQUEADO";
+    return { acceso, tituloLobby: lobby.titulo, organizadorId: lobby.organizadorId,
+        confirmados: lobby.confirmados, minimoConfirmados, motivoBloqueo };
 }
 
 function chatCursor(mensaje) {
@@ -238,7 +243,7 @@ if (!texto || [...texto].length > CHAT_MAXIMO_TEXTO || texto.includes("\u0000") 
 }
 const acceso = await chatAcceso(datos.lobbyId, auth.uid);
 if (acceso.error) return acceso.error;
-if (acceso.acceso === "BLOQUEADO") return vp2Result(403, "CHAT_BLOCKED", "Chat bloqueado");
+if (acceso.acceso === "BLOQUEADO" || acceso.motivoBloqueo === "MINIMO") return vp2Result(403, "CHAT_BLOCKED", "Chat bloqueado");
 if (acceso.acceso === "SOLO_LECTURA") return vp2Result(403, "CHAT_READ_ONLY", "El chat es de solo lectura");
 
 const [existente] = await connection.sql(`${chatSelect} WHERE m.id = ?`, datos.mensajeId);

@@ -34,6 +34,9 @@ function setup(context) {
         if (entry.type === "index") db.exec(entry.sql);
     }
     db.exec(read("sql/001_roles.sql"));
+    db.exec(read("sql/004_mensajes.sql"));
+    db.exec(read("sql/005_ciclo_lobby.sql"));
+    db.exec(read("sql/006_reportes.sql"));
 
     function user(id, rol = "USUARIO", estado = "ACTIVA") {
         db.prepare("INSERT INTO usuarios VALUES (?, ?, ?, 0, ?, ?)").run(id, id, `${id}@example.test`, estado, rol);
@@ -41,7 +44,7 @@ function setup(context) {
 
     function lobby(id, { owner = "organizador", status = "ACTIVO", capacity = 1,
         access = "AUTOMATICO", visibility = "PUBLICO" } = {}) {
-        db.prepare(`INSERT INTO lobbies VALUES (?, ?, 'cat', 'Título', 'Descripción',
+        db.prepare(`INSERT INTO lobbies (id, organizadorId, categoriaId, titulo, descripcion, fechaHora, zonaId, cupoMaximo, tipoAcceso, visibilidad, codigoInvitacion, nivel, estado, latitud, longitud, nombreLugar, direccion, referencia) VALUES (?, ?, 'cat', 'Título', 'Descripción',
             '2099-12-01T10:00:00', 'America/La_Paz', ?, ?, ?, 'INV', 'PRINCIPIANTE',
             ?, -16, -68, 'Lugar', 'Dirección', 'Referencia')`)
             .run(id, owner, capacity, access, visibility, status);
@@ -136,7 +139,12 @@ test("moderation uses the current database role and preserves pending transition
     assert.equal((await invoke("revisar-lobby", "organizador", { id: "pendiente", aprobar: true })).status, 403);
     assert.equal((await invoke("revisar-lobby", "revisor-cualquiera", { id: "pendiente", aprobar: true })).data.payload.estado, "ACTIVO");
     assert.equal((await invoke("revisar-lobby", "administrador", { id: "pendiente", aprobar: false })).data.code, "INVALID_STATE");
-    assert.equal((await invoke("revisar-lobby", "administrador", { id: "rechazable", aprobar: false })).data.payload.estado, "BLOQUEADO");
+    assert.equal((await invoke("revisar-lobby", "administrador", { id: "rechazable", aprobar: false })).data.code, "INVALID_DATA");
+    assert.equal((await invoke("revisar-lobby", "administrador", {
+        id: "rechazable", aprobar: false, motivo: "Revisar el punto de encuentro",
+    })).data.payload.estado, "BLOQUEADO");
+    assert.equal((await invoke("get-lobby", "organizador", { id: "rechazable" })).data.payload.motivoRechazo,
+        "Revisar el punto de encuentro");
     assert.equal((await invoke("crear-categoria", "revisor-cualquiera", { id: "otra", nombre: "Otra", requiereVerificacionEdad: 0 })).status, 403);
     assert.equal((await invoke("crear-categoria", "administrador", { id: "otra", nombre: "Otra", requiereVerificacionEdad: 0 })).status, 201);
 });
@@ -155,6 +163,85 @@ test("query and body cannot change ownership; partial editing preserves location
     assert.equal((await invoke("actualizar-lobby", "organizador", fields)).status, 200);
     const saved = db.prepare("SELECT titulo, latitud, fechaHora, direccion FROM lobbies WHERE id='privado'").get();
     assert.deepEqual({ ...saved }, { titulo: "Nuevo", latitud: -16, fechaHora: "2099-12-01T10:00:00", direccion: "Dirección" });
+});
+
+test("editar un lobby aprobado conserva su historial y exige una nueva aprobación", async (t) => {
+    const { db, user, lobby, invoke } = setup(t);
+    user("organizador");
+    user("participante");
+    user("revisor", "REVISOR");
+    lobby("editado", { status: "PENDIENTE_MODERACION", capacity: 2 });
+
+    const id = "editado";
+    const editar = (datos = {}) => invoke("actualizar-lobby", "organizador", {
+        id, categoriaId: "cat", titulo: "Título", descripcion: "Descripción", cupoMaximo: 2,
+        tipoAcceso: "AUTOMATICO", visibilidad: "PUBLICO", nivel: "PRINCIPIANTE", ...datos,
+    });
+    const aprobar = () => invoke("revisar-lobby", "revisor", { id, aprobar: true });
+    const explorar = async () => (await invoke("get-lobbies-publicos-activos", "participante")).data.payload.map(l => l.id);
+
+    assert.equal((await aprobar()).data.payload.estado, "ACTIVO");
+    assert.equal((await invoke("crear-participacion", "participante", { lobbyId: id })).data.payload.estado, "CONFIRMADA");
+    assert.equal((await invoke("enviar-mensaje", "participante", {
+        lobbyId: id, mensajeId: chatId(91), texto: "Historial que debe conservarse",
+    })).status, 201);
+    assert.deepEqual(await explorar(), [id]);
+
+    const antes = db.prepare("SELECT * FROM participaciones WHERE lobbyId = ?").all(id);
+    const original = db.prepare("SELECT * FROM lobbies WHERE id = ?").get(id);
+    assert.equal((await editar({ titulo: "  Título  ", estado: "LLENO" })).data.payload.estado, "ACTIVO");
+    assert.deepEqual(db.prepare("SELECT * FROM lobbies WHERE id = ?").get(id), original);
+
+    assert.equal((await editar({ descripcion: "Descripción corregida" })).data.payload.estado, "PENDIENTE_MODERACION");
+    assert.deepEqual(await explorar(), []);
+    assert.deepEqual(db.prepare("SELECT * FROM participaciones WHERE lobbyId = ?").all(id), antes);
+    assert.equal(db.prepare("SELECT texto FROM mensajes WHERE lobbyId = ?").get(id).texto, "Historial que debe conservarse");
+
+    assert.equal((await aprobar()).data.payload.estado, "ACTIVO");
+    assert.deepEqual(await explorar(), [id]);
+    assert.equal((await invoke("get-mensajes", "participante", { lobbyId: id })).data.payload.mensajes[0].id, chatId(91));
+});
+
+test("volver a aprobar respeta el cupo actual y las transiciones automáticas no envían a revisión", async (t) => {
+    const { db, user, lobby, invoke } = setup(t);
+    user("organizador");
+    user("participante");
+    user("revisor", "REVISOR");
+    const id = "capacidad";
+    lobby(id);
+    const unirse = () => invoke("crear-participacion", "participante", { lobbyId: id });
+    const cancelarInscripcion = () => invoke("actualizar-participacion", "participante", { lobbyId: id });
+    const estado = () => db.prepare("SELECT estado FROM lobbies WHERE id = ?").get(id).estado;
+    const editar = (titulo) => invoke("actualizar-lobby", "organizador", {
+        id, categoriaId: "cat", titulo, descripcion: "Descripción", cupoMaximo: 1,
+        tipoAcceso: "AUTOMATICO", visibilidad: "PUBLICO", nivel: "PRINCIPIANTE",
+    });
+    const aprobar = () => invoke("revisar-lobby", "revisor", { id, aprobar: true });
+
+    assert.equal((await unirse()).status, 201);
+    assert.equal(estado(), "LLENO");
+    assert.equal((await editar("Título")).data.payload.estado, "LLENO");
+    assert.equal((await editar("Edición con el lobby lleno")).data.payload.estado, "PENDIENTE_MODERACION");
+    assert.equal((await aprobar()).data.payload.estado, "LLENO");
+    assert.equal((await cancelarInscripcion()).status, 200);
+    assert.equal(estado(), "ACTIVO");
+    const reincorporacion = await unirse();
+    assert.equal(reincorporacion.status, 200);
+    assert.equal(reincorporacion.data.payload.estado, "CONFIRMADA");
+    assert.equal((await editar("Segunda edición")).data.payload.estado, "PENDIENTE_MODERACION");
+    assert.equal((await cancelarInscripcion()).status, 200);
+    assert.equal(estado(), "PENDIENTE_MODERACION");
+    assert.equal((await aprobar()).data.payload.estado, "ACTIVO");
+
+    for (const prohibido of ["EN_PROCESO", "FINALIZADO"]) {
+        db.prepare("UPDATE lobbies SET estado = ? WHERE id = ?").run(prohibido, id);
+        assert.equal((await editar("Edición no permitida")).data.code, "INVALID_STATE");
+        assert.equal(estado(), prohibido);
+    }
+    db.prepare("UPDATE lobbies SET estado = 'BLOQUEADO', canceladoEn = ? WHERE id = ?")
+        .run("2026-12-15T00:00:00.000Z", id);
+    assert.equal((await editar("Edición no permitida")).data.code, "INVALID_STATE");
+    assert.equal(estado(), "BLOQUEADO");
 });
 
 test("participation keeps invitation, organizer, capacity, cancel and purge rules", async (t) => {
@@ -275,13 +362,13 @@ test("chat centraliza el umbral y valida cuenta, membresía y finalización", as
         "EMAIL_NOT_VERIFIED");
     assert.equal((await leer("confirmado", { lobbyId: "otro" })).data.code, "FORBIDDEN");
     const sinCupo = await leer("organizador", { lobbyId: "otro" });
-    assert.equal(sinCupo.data.payload.minimoConfirmados, 6);
+    assert.equal(sinCupo.data.payload.minimoConfirmados, 1);
     assert.equal(sinCupo.data.payload.confirmados, 0);
     assert.equal(sinCupo.data.payload.motivoBloqueo, "MINIMO");
     assert.equal((await enviar("organizador", { lobbyId: "otro" })).data.code, "CHAT_BLOCKED");
     db.exec("DELETE FROM participaciones WHERE lobbyId = 'borrable'");
     db.exec("INSERT INTO participaciones VALUES ('borrable', 'organizador', '', 'CONFIRMADA', 0)");
-    assert.equal((await leer("organizador", { lobbyId: "borrable" })).data.payload.acceso, "ACTIVO");
+    assert.equal((await leer("organizador", { lobbyId: "borrable" })).data.payload.acceso, "BLOQUEADO");
 
     assert.equal((await enviar("confirmado")).status, 201);
     assert.equal((await enviar("organizador", { mensajeId: chatId(2) })).status, 201);
@@ -362,4 +449,103 @@ test("chat pagina en ambas direcciones y mantiene el orden cuando el reloj empat
     assert.equal(empate.data.payload.fechaHora, "2099-12-01T00:00:00.001Z");
     const datos = { lobbyId: "chat", antes: reciente.cursorAnterior, despues: reciente.cursorNuevo };
     assert.equal((await invoke("get-mensajes", "confirmado", datos)).data.code, "INVALID_DATA");
+});
+
+test("cancelación y umbral conservan el historial y reactivan los envíos", async (t) => {
+    const { db, invoke } = prepararChat(t);
+    const datos = { lobbyId: "chat" };
+    const leer = async (uid) => (await invoke("get-mensajes", uid, datos)).data;
+    const enviar = (uid, n) => invoke("enviar-mensaje", uid, { ...datos, mensajeId: chatId(n), texto: "Mensaje " + n });
+    assert.equal((await leer("organizador")).payload.organizadorId, "organizador");
+    assert.equal((await enviar("confirmado", 21)).status, 201);
+    db.exec("UPDATE participaciones SET estado = 'CANCELADA' WHERE lobbyId = 'chat' AND usuarioId = 'confirmado'");
+    assert.equal((await leer("organizador")).payload.acceso, "SOLO_LECTURA");
+    assert.equal((await leer("organizador")).payload.mensajes.length, 1);
+    assert.equal((await enviar("organizador", 22)).data.code, "CHAT_BLOCKED");
+    assert.equal((await leer("confirmado")).code, "FORBIDDEN");
+    db.exec("UPDATE participaciones SET estado = 'CONFIRMADA' WHERE lobbyId = 'chat' AND usuarioId = 'pendiente'");
+    assert.equal((await leer("pendiente")).payload.acceso, "ACTIVO");
+    for (const estado of ["LLENO", "EN_PROCESO"]) {
+        db.prepare("UPDATE lobbies SET estado = ? WHERE id = 'chat'").run(estado);
+        assert.equal((await leer("pendiente")).payload.acceso, "ACTIVO");
+    }
+    assert.equal((await enviar("pendiente", 22)).status, 201);
+    assert.equal((await invoke("cancelar-lobby", "ajeno", { id: "chat", usuarioId: "organizador" })).status, 403);
+    assert.equal((await invoke("cancelar-lobby", "organizador", { id: "chat" })).status, 200);
+    const cancelado = (await leer("pendiente")).payload;
+    assert.equal(cancelado.acceso, "SOLO_LECTURA");
+    assert.equal(cancelado.motivoBloqueo, "CANCELADO");
+    assert.equal(cancelado.mensajes.length, 2);
+    assert.equal((await enviar("pendiente", 23)).data.code, "CHAT_READ_ONLY");
+    assert.equal((await leer("ajeno")).code, "FORBIDDEN");
+});
+
+test("eliminación propia comprueba dependencias de chat incluso tras una baja", async (t) => {
+    const { db, lobby, invoke } = prepararChat(t);
+    lobby("vacio");
+    assert.equal((await invoke("eliminar-lobby", "ajeno", { id: "vacio", usuarioId: "organizador" })).status, 403);
+    assert.equal((await invoke("eliminar-lobby", "organizador", { id: "vacio" })).status, 200);
+    assert.equal((await invoke("get-mensajes", "organizador", { lobbyId: "vacio" })).data.code, "LOBBY_NOT_FOUND");
+    assert.equal((await invoke("eliminar-lobby", "organizador", { id: "borrable" })).data.code, "HAS_DEPENDENCIES");
+    assert.equal((await invoke("enviar-mensaje", "confirmado", { lobbyId: "borrable", mensajeId: chatId(31), texto: "Historial" })).status, 201);
+    db.exec("DELETE FROM participaciones WHERE lobbyId = 'borrable'");
+    assert.equal((await invoke("eliminar-lobby", "organizador", { id: "borrable" })).data.code, "HAS_DEPENDENCIES");
+    assert.equal(db.prepare("SELECT count(*) AS total FROM mensajes WHERE lobbyId = 'borrable'").get().total, 1);
+});
+
+test("perfil contextual no revela datos privados y requiere vínculo con el lobby", async (t) => {
+    const { invoke } = prepararChat(t);
+    const consulta = (uid, usuarioId) => invoke("get-perfil-publico", uid, { lobbyId: "chat", usuarioId });
+    assert.equal((await consulta("ajeno", "confirmado")).status, 403);
+    assert.equal((await consulta("organizador", "ajeno")).status, 404);
+    const autorizado = (await consulta("organizador", "pendiente")).data.payload;
+    assert.deepEqual(Object.keys(autorizado).sort(),
+        ["id","nombre","reputacionKarma","estadoParticipacion","lobbiesOrganizados","actividadesCompletadas"].sort());
+    assert.equal(autorizado.estadoParticipacion, "PENDIENTE");
+});
+
+test("reportar lobbies respeta visibilidad, frecuencia y conservación de la evidencia", async (t) => {
+    const { db, lobby, invoke } = prepararChat(t);
+    const reportar = (contenidoId, extra = {}) => invoke("crear-reporte", "ajeno", {
+        tipo: "LOBBY", motivo: "OTRO", contenidoId, ...extra,
+    });
+    assert.equal((await reportar("chat")).status, 404);
+    assert.equal((await reportar("borrable", { detalle: " ".repeat(501) })).status, 400);
+    for (let indice = 0; indice < 11; indice++) lobby("publico-" + indice);
+    for (let indice = 0; indice < 10; indice++) assert.equal((await reportar("publico-" + indice)).status, 201);
+    assert.equal((await reportar("publico-10")).data.code, "RATE_LIMITED");
+    assert.equal((await invoke("eliminar-lobby", "organizador", { id: "publico-0" })).data.code, "HAS_DEPENDENCIES");
+    const lista = (await invoke("get-reportes", "administrador")).data.payload;
+    assert.equal(lista.reportes.length, 10);
+    assert.equal(lista.siguiente, null);
+    assert.ok(lista.reportes.every(reporte => !Object.hasOwn(reporte, "denuncianteId") && !Object.hasOwn(reporte, "evidencia")));
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+});
+
+test("reportes aíslan la evidencia, deduplican y limitan la resolución al administrador", async (t) => {
+    const { db, invoke } = prepararChat(t);
+    const mensajeId = chatId(41);
+    assert.equal((await invoke("enviar-mensaje", "organizador", { lobbyId: "chat", mensajeId, texto: "Contenido de prueba" })).status, 201);
+    const datos = { tipo: "MENSAJE", contenidoId: mensajeId, motivo: "ACOSO", detalle: "Detalle",
+        autorId: "ajeno", evidencia: "No se debe almacenar este valor" };
+    const crear = (uid, campos = {}) => invoke("crear-reporte", uid, { ...datos, ...campos });
+    assert.equal((await crear("confirmado", { motivo: "INVENTADO" })).status, 400);
+    assert.equal((await crear("ajeno")).status, 403);
+    const enviado = await crear("confirmado");
+    assert.equal(enviado.status, 201);
+    const id = enviado.data.payload.id;
+    assert.equal((await crear("confirmado")).data.code, "ALREADY_EXISTS");
+    assert.equal((await invoke("get-reportes", "revisor")).status, 403);
+    assert.equal((await invoke("get-reporte", "confirmado", { id })).status, 403);
+    assert.equal((await invoke("get-reportes", "administrador")).data.payload.reportes[0].id, id);
+    db.prepare("DELETE FROM mensajes WHERE id = ?").run(mensajeId);
+    const detalle = (await invoke("get-reporte", "administrador", { id })).data.payload;
+    assert.equal(detalle.evidencia, "Contenido de prueba");
+    assert.ok(!Object.hasOwn(detalle, "denuncianteId"));
+    const decision = { id, accion: "DESCARTAR", motivo: "Revisión de prueba" };
+    assert.equal((await invoke("resolver-reporte", "revisor", decision)).status, 403);
+    assert.equal((await invoke("resolver-reporte", "administrador", decision)).data.payload.estado, "DESCARTADO");
+    assert.equal((await invoke("resolver-reporte", "administrador", decision)).status, 409);
+    assert.equal((await invoke("get-reporte", "administrador", { id })).data.payload.motivoResolucion, decision.motivo);
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
 });

@@ -20,9 +20,9 @@ Los caminos Android de la tabla son relativos al paquete `com.upb.vamospues` baj
 
 El backend valida el Firebase ID Token, correo verificado y perfil SQLite activo. El UID es `usuarios.id`. Solo el organizador o un participante confirmado puede consultar el estado y, cuando corresponde, la conversación. El verificador heredado valida firma y vigencia del ID Token. La revocación en SQLite se aplica en cada operación, mientras que la detección inmediata de la revocación de tokens en Firebase mantiene la limitación del verificador vp2. El rol de administración o revisión mantiene los mismos requisitos de membresía.
 
-El mínimo provisional es `min(6, cupoMaximo)`. Al crear un lobby se guarda `organizadorId`, sin crear una fila de participación. El alta rechaza la inscripción del organizador. El umbral usa las filas `CONFIRMADA` y permite ocupar todas las plazas anunciadas. El organizador por lo general queda fuera de ese conteo. Si hay una confirmación histórica del organizador, cuenta una vez porque ocupa una plaza según la lógica vigente de cupos. El servidor devuelve el mínimo, los confirmados y el motivo de bloqueo para que la UI refleje la política vigente.
+El mínimo es `1`. Solo cuentan filas `CONFIRMADA` de personas distintas del organizador, incluso si existe una fila histórica con su UID. Las solicitudes pendientes, rechazadas y canceladas quedan fuera. La página devuelve `minimoConfirmados`, `confirmados`, `organizadorId` y `motivoBloqueo`.
 
-Los estados ACTIVO, LLENO y EN_PROCESO permiten lectura y escritura una vez alcanzado el umbral. FINALIZADO permite solo lectura a miembros autorizados, con independencia del umbral actual. En estado BLOQUEADO o PENDIENTE_MODERACION se devuelven únicamente los metadatos de bloqueo a miembros autorizados. La revocación de una participación o cuenta deniega la próxima operación. La validación de identidad comparte la transacción SQL con la lectura o el envío en el runtime existente. El envío usa transacción de escritura inmediata.
+ACTIVO, LLENO y EN_PROCESO permiten leer y escribir a las personas autorizadas si hay al menos un confirmado. Con cero, el organizador recibe `BLOQUEADO` si no hay historial o `SOLO_LECTURA` con motivo `MINIMO` si lo hay. Un confirmado nuevo reactiva los envíos. FINALIZADO y la cancelación por el organizador permiten solo lectura. BLOQUEADO por moderación o PENDIENTE_MODERACION conservan el bloqueo original. La revocación de participación o de cuenta deniega la siguiente operación. La validación y el envío se ejecutan dentro de la transacción compartida.
 
 ## Persistencia, consulta y envío
 
@@ -141,7 +141,9 @@ flowchart TD
     Miembro -- No --> Denegado
     Miembro -- Sí --> Final{Finalizado}
     Final -- Sí --> Lectura[Solo lectura]
-    Final -- No --> Umbral{Estado habilitado y mínimo alcanzado}
+    Final -- No --> Umbral{Estado habilitado y primer participante confirmado}
     Umbral -- Sí --> Activo[Lectura y escritura]
-    Umbral -- No --> Bloqueado[Chat bloqueado]
+    Umbral -- No --> Historial{Estado habilitado y existe historial}
+    Historial -- Sí --> Lectura[El organizador conserva el historial]
+    Historial -- No --> Bloqueado[Chat bloqueado]
 ```

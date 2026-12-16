@@ -1,5 +1,10 @@
 package com.upb.vamospues.data.remote.vamospues.lobbies.write
 
+data class LobbyCanceladoDto(
+    @com.google.gson.annotations.SerializedName("id") val id: String?,
+    @com.google.gson.annotations.SerializedName("canceladoEn") val canceladoEn: String?,
+)
+
 data class CrearLobbyDto(
     val categoriaId: String,
     val titulo: String,

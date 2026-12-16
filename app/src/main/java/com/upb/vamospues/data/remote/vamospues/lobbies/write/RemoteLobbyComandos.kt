@@ -52,6 +52,12 @@ class RemoteLobbyComandos(
             Unit
         }
 
+    suspend fun cancelarLobby(id: String, identidad: UsuarioAutenticado?): ApiCallResult<Unit> =
+        dataSource.cancelarLobby(id, identidad).validarYMapear(200, "UPDATED") {
+            require(it.id == id && !it.canceladoEn.isNullOrBlank())
+            Unit
+        }
+
     override suspend fun eliminarLobby(
         lobbyId: String,
         usuarioId: String,

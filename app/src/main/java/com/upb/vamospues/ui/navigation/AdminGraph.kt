@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -17,6 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.upb.vamospues.data.VamosPuesDependencias
+import com.upb.vamospues.ui.screens.admin.AdminRemotoScreen
+import com.upb.vamospues.ui.screens.admin.AdminRemotoViewModel
+import com.upb.vamospues.model.enums.RolUsuario
 import com.upb.vamospues.ui.screens.moderacion.RevisionLocalViewModel
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
@@ -45,13 +50,13 @@ private enum class VarianteAdmin(val etiqueta: String) {
 /**
  * Con sesión real, la cola de revisión solo se compone para un revisor o administrador activo; la
  * comprobación vive en el destino, así que también cubre la navegación directa a [Rutas.ADMIN].
- * Reportes y filtros siguen siendo solo demo: no se activan como funcionalidad real.
+ * Las secciones administrativas y la evidencia de reportes dependen del rol de la cuenta.
  */
 fun NavGraphBuilder.adminGraph(usuarioSesion: Usuario? = null) {
     composable(Rutas.ADMIN) {
         if (!Config.modoDemoEnUi()) {
             if (usuarioSesion?.puedeAccederRevision() == true) {
-                ModeracionPublicacionesDestino()
+                ModeracionPublicacionesDestino(usuarioSesion.rol == RolUsuario.ADMINISTRADOR)
             } else {
                 AccesoRevisionDenegado()
             }
@@ -186,29 +191,21 @@ private fun AdminDestino() {
 
 
 @Composable
-private fun ModeracionPublicacionesDestino() {
-    val vm: RevisionLocalViewModel = viewModel(factory = RevisionLocalViewModel.factory(LocalContext.current))
-    val state by vm.uiState.collectAsStateWithLifecycle()
-    val mensaje by vm.mensaje.collectAsStateWithLifecycle()
-    val enviando by vm.enviando.collectAsStateWithLifecycle()
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
-        DestinoProvisional("Moderación de publicaciones") {
-            Text(state.aviso)
-            mensaje?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            state.pendientes.forEach { lobby ->
-                Text(lobby.titulo, style = MaterialTheme.typography.titleMedium)
-                Text(lobby.descripcion)
-                TextButton(enabled = !enviando, onClick = { vm.revisar(lobby.id, aprobar = true) }) {
-                    Text("Aprobar")
-                }
-                TextButton(enabled = !enviando, onClick = { vm.revisar(lobby.id, aprobar = false) }) {
-                    Text("Rechazar")
-                }
-            }
-        }
-    }
+private fun ModeracionPublicacionesDestino(administrador: Boolean) {
+    val contexto = LocalContext.current
+    val regreso = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    val revision: RevisionLocalViewModel = viewModel(factory = RevisionLocalViewModel.factory(contexto))
+    val moderacion: AdminRemotoViewModel = viewModel(factory = viewModelFactory {
+        initializer { AdminRemotoViewModel(VamosPuesDependencias.obtener(contexto).gestionContenido) }
+    })
+    val cola by revision.uiState.collectAsStateWithLifecycle()
+    val enviandoRevision by revision.enviando.collectAsStateWithLifecycle()
+    val mensajeRevision by revision.mensaje.collectAsStateWithLifecycle()
+    val reportes by moderacion.reportes.collectAsStateWithLifecycle()
+    val reporte by moderacion.reporte.collectAsStateWithLifecycle()
+    val enviandoReporte by moderacion.operando.collectAsStateWithLifecycle()
+    val mensajeReporte by moderacion.mensaje.collectAsStateWithLifecycle()
+    AdminRemotoScreen(administrador, cola, enviandoRevision, mensajeRevision, reportes, reporte,
+        enviandoReporte, mensajeReporte, revision::revisar, revision::recargar, moderacion::cargar,
+        moderacion::seleccionar, moderacion::resolver, { regreso?.onBackPressed() })
 }

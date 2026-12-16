@@ -22,4 +22,5 @@ interface ModeracionApiService {
 data class RevisarLobbyDatosDto(
     @SerializedName("id") val id: String,
     @SerializedName("aprobar") val aprobar: Boolean,
+    @SerializedName("motivo") val motivo: String? = null,
 )

@@ -2,6 +2,10 @@
 
 Los artefactos de `dist/` son las unidades de despliegue. Cada uno contiene el verificador único de `edge-functions/_shared/firebase-auth.js`, el soporte de transacciones y su operación. Ninguna función llama a otra. Las funciones históricas de `legacy/` se conservan como referencia y los artefactos nuevos se generan sin modificarlas.
 
+## Actualización MEJ-01 a MEJ-08
+
+La [guía de mejoras](../../docs/MEJORAS_DEPLOYMENT.md) identifica las seis funciones nuevas, las ocho modificadas, las migraciones y las verificaciones. El inventario que sigue describe la base C5.0.
+
 ## Preparación local
 
 Desde la raíz, con Node 24 o compatible con `node:sqlite`:

@@ -70,6 +70,16 @@ class VamosPuesDependencias private constructor(appContext: Context) {
         RemoteChatRepository(ChatRemoteDataSource.crear(authRepository), authRepository, sesionRepository)
     }
 
+    val gestionContenido: com.upb.vamospues.data.remote.vamospues.moderacion.GestionContenidoRepository by lazy {
+        val retrofit = com.upb.vamospues.data.remote.RetrofitClient.crearVamosPuesAutenticado(
+            NotificadorAccesoRestringido(::actualizarSesion),
+        )
+        com.upb.vamospues.data.remote.vamospues.moderacion.GestionContenidoRepository(
+            retrofit.create(com.upb.vamospues.data.remote.vamospues.moderacion.GestionContenidoApi::class.java),
+            authRepository, sesionRepository,
+        )
+    }
+
     val qrRepository: QrRepository = QrRepository(
         remoteDataSource = QrRemoteDataSource.crear(),
         cacheDir = File(appContext.cacheDir, "qr_demo"),

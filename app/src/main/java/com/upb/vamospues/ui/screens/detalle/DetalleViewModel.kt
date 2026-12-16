@@ -37,6 +37,7 @@ sealed interface EventoDetalle {
     data class NavegarCheckIn(val lobbyId: String) : EventoDetalle
     data class Mensaje(val texto: String) : EventoDetalle
     data class NoDisponible(val texto: String) : EventoDetalle
+    data class LobbyActualizado(val eliminado: Boolean, val mensaje: String) : EventoDetalle
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -49,6 +50,8 @@ class DetalleViewModel(
     private val lobbyIdActual = MutableStateFlow<String?>(null)
     private val recargaTrigger = MutableStateFlow(0)
     private var operacionParticipacion: Job? = null
+    private val estadoOperacion = MutableStateFlow(false)
+    val operando: StateFlow<Boolean> = estadoOperacion
 
     private val _eventos = MutableSharedFlow<EventoDetalle>(extraBufferCapacity = 8)
     val eventos: SharedFlow<EventoDetalle> = _eventos.asSharedFlow()
@@ -160,6 +163,7 @@ class DetalleViewModel(
         val contenido = uiState.value as? DetalleUiState.Contenido ?: return
         if (contenido.lobby.id != lobbyId) return
         if (operacionParticipacion?.isActive == true) return
+        estadoOperacion.value = true
         operacionParticipacion = viewModelScope.launch {
             val actor = identidadLocal.obtenerUsuarioActual() ?: return@launch
             if (actor.id != contenido.usuarioActualId) return@launch
@@ -167,7 +171,7 @@ class DetalleViewModel(
             if (lobbyIdActual.value == lobbyId && identidadLocal.obtenerUsuarioActual()?.id == actor.id) {
                 emitirResultadoParticipacion(lobbyId, resultado)
             }
-        }
+        }.also { it.invokeOnCompletion { estadoOperacion.value = false } }
     }
 
     suspend fun revisarLobbyAutorizado(aprobar: Boolean): Resultado<EstadoLobby> {
@@ -176,10 +180,40 @@ class DetalleViewModel(
         return repository.revisarLobby(lobbyId, aprobar)
     }
 
-    fun reportar() {
-        _eventos.tryEmit(
-            EventoDetalle.NoDisponible("El envío remoto de reportes aún no está disponible."),
+    fun cancelarLobby() = gestionarLobby(false, "Lobby cancelado", repository::cancelarLobby)
+
+    fun eliminarLobby() = gestionarLobby(true, "Lobby eliminado", repository::eliminarLobby)
+
+    fun editarLobby(titulo: String, descripcion: String) {
+        val detalle = (uiState.value as? DetalleUiState.Contenido)?.lobbyPersistido ?: return
+        val resumen = detalle.resumen
+        val solicitud = com.upb.vamospues.data.lobbies.SolicitudCrearLobby(
+            titulo.trim(), descripcion.trim(), resumen.fechaHora, resumen.zona ?: return,
+            resumen.cupoMaximo, resumen.tipoAcceso ?: return, resumen.visibilidad ?: return,
+            resumen.categoriaId ?: return,
+            com.upb.vamospues.model.Ubicacion(resumen.latitud ?: return, resumen.longitud ?: return,
+                resumen.nombreLugar ?: return, detalle.direccion.orEmpty(), detalle.referencia.orEmpty()),
+            resumen.nivel ?: return,
         )
+        gestionarLobby(false, "Cambios guardados") { repository.actualizarLobby(it, solicitud) }
+    }
+
+    private fun gestionarLobby(eliminado: Boolean, mensaje: String, operacion: suspend (String) -> Resultado<Unit>) {
+        val detalle = uiState.value as? DetalleUiState.Contenido ?: return
+        val id = lobbyIdActual.value ?: return
+        if (detalle.lobby.id != id || detalle.lobbyPersistido?.resumen?.esOrganizador != true ||
+            operacionParticipacion?.isActive == true) return
+        estadoOperacion.value = true
+        operacionParticipacion = viewModelScope.launch {
+            val actor = identidadLocal.obtenerUsuarioActual() ?: return@launch
+            if (actor.id != detalle.usuarioActualId) return@launch
+            val resultado = operacion(id)
+            if (lobbyIdActual.value != id || identidadLocal.obtenerUsuarioActual() !== actor) return@launch
+            _eventos.emit(when (resultado) {
+                is Resultado.Exito -> EventoDetalle.LobbyActualizado(eliminado, mensaje)
+                is Resultado.Error -> EventoDetalle.Mensaje(resultado.mensaje)
+            })
+        }.also { it.invokeOnCompletion { estadoOperacion.value = false } }
     }
 
     fun comoLlegar() {

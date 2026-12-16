@@ -41,5 +41,6 @@ internal fun PaginaChatDto.aModelo(lobby: String): PaginaChat {
         permiso, tituloLobby.requerido(), requireNotNull(confirmados).also { require(it >= 0) },
         requireNotNull(minimoConfirmados).also { require(it > 0) },
         motivoBloqueo == "MINIMO", lista, anteriores, nuevos, mas,
+        organizadorId?.requerido(), motivoBloqueo == "CANCELADO",
     )
 }

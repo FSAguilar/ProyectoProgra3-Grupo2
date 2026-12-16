@@ -171,6 +171,52 @@ class ChatViewModelTest {
         }
     }
 
+    @Test
+    fun conservaHistorialTrasLaBajaYActivaElEnvioCuandoVuelveUnConfirmado() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val repo = Repo(identidad)
+        val vm = ChatViewModel("lobby", repo)
+        try {
+            repo.leer = { _, _ -> pagina(acceso = AccesoChat.BLOQUEADO, confirmados = 0) }
+            vm.mostrar(true)
+            runCurrent()
+            assertEquals(ChatUiState.Bloqueado, vm.uiState.value.estado)
+
+            repo.leer = { _, _ -> pagina(listOf(reciente), organizadorId = identidad.uid) }
+            vm.refrescar()
+            runCurrent()
+            val mensaje = (vm.uiState.value.estado as ChatUiState.Conversacion).mensajes.single()
+            assertTrue(mensaje.organizador)
+            assertEquals(identidad.uid, mensaje.autorId)
+            vm.cambiarBorrador("En espera")
+
+            repo.leer = { _, _ -> pagina(acceso = AccesoChat.SOLO_LECTURA, confirmados = 0) }
+            vm.refrescar()
+            runCurrent()
+            val historial = vm.uiState.value.estado as ChatUiState.SoloLectura
+            assertEquals(listOf(reciente.id), historial.mensajes.map { it.id })
+            vm.enviar()
+            runCurrent()
+            assertTrue(repo.envios.isEmpty())
+            assertEquals("En espera", vm.uiState.value.borrador)
+        } finally {
+            vm.viewModelScope.cancel()
+            runCurrent()
+            Dispatchers.resetMain()
+        }
+    }
+
+    @Test
+    fun agrupaPorIdentificadorDiaYProximidad() {
+        val fecha = LocalDate.of(2026, 12, 15)
+        val base = MensajeChatUi("1", "Nombre", "Hola", java.time.LocalTime.NOON, false, fecha, "uid")
+        assertFalse(iniciaGrupoChat(base, base.copy(id = "2", autor = "Otro nombre", hora = base.hora.plusMinutes(2))))
+        assertTrue(iniciaGrupoChat(base, base.copy(autorId = "otro")))
+        assertTrue(iniciaGrupoChat(base, base.copy(fecha = fecha.plusDays(1))))
+        assertTrue(iniciaGrupoChat(base, base.copy(hora = base.hora.plusMinutes(6))))
+        assertEquals(indiceColorAutor(base.autorId, 7), indiceColorAutor(base.copy(autor = "Otro").autorId, 7))
+    }
+
     private fun mensaje(id: String, fecha: String) =
         MensajeChat(id, "lobby", identidad.uid, "Persona", "Texto", Instant.parse(fecha))
 
@@ -208,10 +254,13 @@ class ChatViewModelTest {
             mensajes: List<MensajeChat> = emptyList(),
             hayMas: Boolean = false,
             acceso: AccesoChat = AccesoChat.ACTIVO,
+            confirmados: Int = 1,
+            organizadorId: String? = null,
         ) = Resultado.Exito(RespuestaChat.Datos(PaginaChat(
-            acceso, "Evento", 1, 1, true, mensajes,
+            acceso, "Evento", confirmados, 1, confirmados == 0, mensajes,
             mensajes.firstOrNull()?.let { CursorChat(it.fechaHora, it.id) },
             mensajes.lastOrNull()?.let { CursorChat(it.fechaHora, it.id) }, hayMas,
+            organizadorId = organizadorId,
         )))
     }
 }

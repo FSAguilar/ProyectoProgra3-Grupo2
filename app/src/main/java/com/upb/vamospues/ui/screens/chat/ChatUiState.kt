@@ -32,6 +32,8 @@ data class MensajeChatUi(
     val hora: LocalTime,
     val esPropio: Boolean,
     val fecha: LocalDate? = null,
+    val autorId: String = "",
+    val organizador: Boolean = false,
 )
 
 data class EncuestaChatUi(

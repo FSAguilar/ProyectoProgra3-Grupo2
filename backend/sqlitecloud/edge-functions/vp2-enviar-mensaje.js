@@ -11,7 +11,7 @@ if (!texto || [...texto].length > CHAT_MAXIMO_TEXTO || texto.includes("\u0000") 
 }
 const acceso = await chatAcceso(datos.lobbyId, auth.uid);
 if (acceso.error) return acceso.error;
-if (acceso.acceso === "BLOQUEADO") return vp2Result(403, "CHAT_BLOCKED", "Chat bloqueado");
+if (acceso.acceso === "BLOQUEADO" || acceso.motivoBloqueo === "MINIMO") return vp2Result(403, "CHAT_BLOCKED", "Chat bloqueado");
 if (acceso.acceso === "SOLO_LECTURA") return vp2Result(403, "CHAT_READ_ONLY", "El chat es de solo lectura");
 
 const [existente] = await connection.sql(`${chatSelect} WHERE m.id = ?`, datos.mensajeId);

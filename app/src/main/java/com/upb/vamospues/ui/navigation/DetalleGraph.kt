@@ -5,8 +5,22 @@ import android.content.ActivityNotFoundException
 import androidx.compose.runtime.DisposableEffect
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Modifier
+import com.upb.vamospues.ui.screens.reportar.ReporteRemotoSheet
+import com.upb.vamospues.data.remote.vamospues.moderacion.TipoContenido
+import com.upb.vamospues.model.estado.Activo
+import com.upb.vamospues.model.estado.Lleno
+import com.upb.vamospues.model.estado.EnProceso
+import com.upb.vamospues.model.estado.PendienteModeracion
+import com.upb.vamospues.model.estado.Bloqueado
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,13 +78,17 @@ fun NavGraphBuilder.detalleGraph(
 ) {
     composable(
         route = Rutas.DETALLE,
-        arguments = listOf(navArgument(Rutas.ARG_LOBBY_ID) { type = NavType.StringType }),
+        arguments = listOf(
+            navArgument(Rutas.ARG_LOBBY_ID) { type = NavType.StringType },
+            navArgument(Rutas.ARG_EDITAR) { type = NavType.BoolType; defaultValue = false },
+        ),
     ) { entrada ->
         val lobbyId = entrada.arguments?.getString(Rutas.ARG_LOBBY_ID).orEmpty()
         val regreso = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
         DetalleDestino(
             lobbyId, onVolver = onVolver ?: { regreso?.onBackPressed(); Unit },
             onCheckIn = onCheckIn, onChat = onChat,
+            editarInicial = entrada.arguments?.getBoolean(Rutas.ARG_EDITAR) == true,
         )
     }
 }
@@ -78,9 +96,10 @@ fun NavGraphBuilder.detalleGraph(
 @Composable
 private fun DetalleDestino(
     lobbyId: String, onVolver: () -> Unit, onCheckIn: (String) -> Unit, onChat: (String) -> Unit,
+    editarInicial: Boolean,
 ) {
     if (!Config.modoDemoEnUi()) {
-        DetallePersistido(lobbyId, onVolver, onCheckIn, onChat)
+        DetallePersistido(lobbyId, onVolver, onCheckIn, onChat, editarInicial)
         return
     }
     val usuario = FakeData.usuarioActual
@@ -232,6 +251,7 @@ private fun DetalleDestino(
 @Composable
 private fun DetallePersistido(
     lobbyId: String, onVolver: () -> Unit, onCheckIn: (String) -> Unit, onChat: (String) -> Unit,
+    editarInicial: Boolean,
 ) {
     val context = LocalContext.current
     val vm: DetalleViewModel = viewModel(factory = DetalleViewModel.factory(context))
@@ -251,7 +271,34 @@ private fun DetallePersistido(
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var menu by rememberSaveable(lobbyId, usuarioId) { mutableStateOf(false) }
+    var gestion by rememberSaveable(lobbyId) { mutableStateOf(false) }
+    var reportando by rememberSaveable(lobbyId, usuarioId) { mutableStateOf(false) }
+    var operacion by rememberSaveable(lobbyId, usuarioId) { mutableStateOf<String?>(null) }
+    var avisoGestion by rememberSaveable(lobbyId, usuarioId) { mutableStateOf<String?>(null) }
+    val ocupado by vm.operando.collectAsStateWithLifecycle()
+    val propio = resumen?.organizadorId != null && resumen.organizadorId == usuarioId
+    val estadoLobby = resumen?.estado
+    val previoAlEvento = estadoLobby is Activo || estadoLobby is Lleno || estadoLobby is PendienteModeracion
+    val editable = previoAlEvento || (estadoLobby is Bloqueado && lobby.motivoRechazo != null && !resumen.cancelado)
+    val cancelable = previoAlEvento || estadoLobby is EnProceso
+    val acciones = buildList<Pair<String, () -> Unit>> {
+        if (propio) {
+            if (editable) add("Editar lobby" to { operacion = "Editar lobby" })
+            add("Gestionar participantes" to { gestion = true })
+            if (cancelable) add("Cancelar lobby" to { operacion = "Cancelar lobby" })
+            if (previoAlEvento && lobby?.sinDependencias == true) {
+                add("Eliminar lobby" to { operacion = "Eliminar lobby" })
+            }
+        } else if (lobby != null) add("Reportar" to { reportando = true })
+    }
 
+    var edicionInicialConsumida by rememberSaveable(lobbyId) { mutableStateOf(false) }
+    LaunchedEffect(editarInicial, propio, editable) {
+        if (editarInicial && propio && editable && !edicionInicialConsumida) {
+            operacion = "Editar lobby"
+            edicionInicialConsumida = true
+        }
+    }
     LaunchedEffect(lobbyId) { vm.cargar(lobbyId) }
     LaunchedEffect(consulta) { climaVm.cargar(consulta) }
     LaunchedEffect(ubicacionPublica) { mapaVm.cargar(ubicacionPublica) }
@@ -265,11 +312,20 @@ private fun DetallePersistido(
         vm.eventos.collect { evento ->
             when (evento) {
                 is EventoDetalle.NavegarCheckIn -> onCheckIn(evento.lobbyId)
-                is EventoDetalle.Mensaje -> snackbar.showSnackbar(evento.texto)
+                is EventoDetalle.Mensaje -> {
+                    if (gestion || operacion != null) avisoGestion = evento.texto
+                    else snackbar.showSnackbar(evento.texto)
+                }
+                is EventoDetalle.LobbyActualizado -> {
+                    operacion = null
+                    avisoGestion = null
+                    snackbar.showSnackbar(evento.mensaje)
+                    if (evento.eliminado) onVolver()
+                }
                 is EventoDetalle.NoDisponible -> snackbar.showSnackbar(evento.texto)
                 is EventoDetalle.Participacion -> when (val resultado = evento.evento) {
-                    is EventoParticipacion.Actualizada -> Unit
-                    is EventoParticipacion.Fallida -> snackbar.showSnackbar(resultado.mensaje)
+                    is EventoParticipacion.Actualizada -> if (gestion) avisoGestion = "Participación actualizada" else Unit
+                    is EventoParticipacion.Fallida -> if (gestion) avisoGestion = resultado.mensaje else snackbar.showSnackbar(resultado.mensaje)
                 }
             }
         }
@@ -280,7 +336,8 @@ private fun DetallePersistido(
         menuAbierto = menu,
         onMenuAbiertoChange = { menu = it },
         onVolver = onVolver,
-        onReportar = vm::reportar,
+        onReportar = { reportando = true },
+        accionesMenu = acciones,
         onComoLlegar = {
             val destino = ubicacionPublica
             if (destino == null) {
@@ -317,14 +374,61 @@ private fun DetallePersistido(
                         TextButton(onClick = vm::cancelarParticipacion) { Text("Cancelar participación") }
                     }
                     if (esOrganizador) {
-                        actual.participantesVisibles.orEmpty().filter { it.estado == EstadoParticipacion.PENDIENTE }.forEach {
-                            Text(it.nombre ?: "Participante")
-                            TextButton(onClick = { vm.aprobarSolicitud(it.usuarioId) }) { Text("Aprobar") }
-                            TextButton(onClick = { vm.rechazarSolicitud(it.usuarioId) }) { Text("Rechazar") }
-                        }
+                        actual.motivoRechazo?.let { Text("Motivo del rechazo: $it") }
                     }
                 }
             }
         },
     )
+
+    if (gestion && propio) {
+        GestionParticipantesSheet(lobbyId, lobby.participantesVisibles,
+            puedeAceptar = resumen?.estado is Activo && (resumen.cuposDisponibles() ?: 0) > 0,
+            puedeRechazar = resumen?.estado is Activo || resumen?.estado is Lleno,
+            procesando = ocupado, aviso = avisoGestion, onReintentar = vm::reintentar,
+            onResolver = { id, aprobar -> avisoGestion = null; vm.resolverSolicitud(id, aprobar) },
+            onCerrar = { gestion = false; avisoGestion = null },
+        )
+    }
+    if (reportando && lobby != null) ReporteRemotoSheet(TipoContenido.LOBBY, lobbyId) { reportando = false }
+    val seleccion = operacion
+    if (seleccion != null && propio) {
+        var titulo by rememberSaveable(seleccion, lobbyId) { mutableStateOf(resumen?.titulo.orEmpty()) }
+        var descripcion by rememberSaveable(seleccion, lobbyId) { mutableStateOf(resumen?.descripcion.orEmpty()) }
+        val editando = seleccion == "Editar lobby"
+        val cambioDeContenido = titulo.trim() != resumen?.titulo || descripcion.trim() != resumen?.descripcion
+        AlertDialog(
+            onDismissRequest = { if (!ocupado) { operacion = null; avisoGestion = null } },
+            title = { Text(seleccion) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (editando) {
+                        Text("Los cambios pasarán por revisión. Se conservarán las participaciones y los mensajes.")
+                        OutlinedTextField(titulo, { titulo = it }, label = { Text("Título") }, enabled = !ocupado)
+                        OutlinedTextField(descripcion, { descripcion = it }, label = { Text("Descripción") }, enabled = !ocupado)
+                    } else {
+                        Text(if (seleccion == "Eliminar lobby")
+                            "Se eliminará definitivamente. Esta acción solo está disponible para lobbies sin historial asociado."
+                        else "El lobby dejará de aceptar solicitudes. Se conservarán las participaciones y el historial del chat.")
+                    }
+                    if (ocupado) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    avisoGestion?.let { Text(it) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !ocupado && (!editando || cambioDeContenido && titulo.isNotBlank() && descripcion.isNotBlank()),
+                    onClick = {
+                        avisoGestion = null
+                        when (seleccion) {
+                            "Editar lobby" -> vm.editarLobby(titulo, descripcion)
+                            "Eliminar lobby" -> vm.eliminarLobby()
+                            else -> vm.cancelarLobby()
+                        }
+                    }) { Text(if (editando) "Guardar cambios" else "Confirmar") }
+            },
+            dismissButton = {
+                TextButton(enabled = !ocupado, onClick = { operacion = null; avisoGestion = null }) { Text("Volver") }
+            },
+        )
+    }
 }
