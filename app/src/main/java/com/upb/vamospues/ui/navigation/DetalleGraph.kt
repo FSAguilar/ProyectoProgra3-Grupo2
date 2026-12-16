@@ -5,7 +5,9 @@ import android.content.ActivityNotFoundException
 import androidx.compose.runtime.DisposableEffect
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
@@ -394,12 +396,14 @@ private fun DetallePersistido(
         var titulo by rememberSaveable(seleccion, lobbyId) { mutableStateOf(resumen?.titulo.orEmpty()) }
         var descripcion by rememberSaveable(seleccion, lobbyId) { mutableStateOf(resumen?.descripcion.orEmpty()) }
         val editando = seleccion == "Editar lobby"
+        val cambioDeContenido = titulo.trim() != resumen?.titulo || descripcion.trim() != resumen?.descripcion
         AlertDialog(
             onDismissRequest = { if (!ocupado) { operacion = null; avisoGestion = null } },
             title = { Text(seleccion) },
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (editando) {
+                        Text("Los cambios pasarán por revisión. Se conservarán las participaciones y los mensajes.")
                         OutlinedTextField(titulo, { titulo = it }, label = { Text("Título") }, enabled = !ocupado)
                         OutlinedTextField(descripcion, { descripcion = it }, label = { Text("Descripción") }, enabled = !ocupado)
                     } else {
@@ -412,7 +416,7 @@ private fun DetallePersistido(
                 }
             },
             confirmButton = {
-                TextButton(enabled = !ocupado && (!editando || titulo.isNotBlank() && descripcion.isNotBlank()),
+                TextButton(enabled = !ocupado && (!editando || cambioDeContenido && titulo.isNotBlank() && descripcion.isNotBlank()),
                     onClick = {
                         avisoGestion = null
                         when (seleccion) {

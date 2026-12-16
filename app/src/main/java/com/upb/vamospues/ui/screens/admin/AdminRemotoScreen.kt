@@ -12,6 +12,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.upb.vamospues.data.lobbies.PublicacionPendiente
@@ -20,6 +23,7 @@ import com.upb.vamospues.data.remote.vamospues.moderacion.ReporteRemoto
 import com.upb.vamospues.data.remote.vamospues.moderacion.ReportesRemotos
 import com.upb.vamospues.data.remote.vamospues.moderacion.TipoContenido
 import com.upb.vamospues.model.enums.EstadoReporte
+import com.upb.vamospues.ui.components.AuroraBackground
 import com.upb.vamospues.ui.components.EstadoVacioCard
 import com.upb.vamospues.ui.components.ExpressiveHeader
 import com.upb.vamospues.ui.screens.moderacion.RevisionLocalUiState
@@ -58,10 +62,17 @@ internal fun AdminRemotoScreen(
     LaunchedEffect(reporteId) { onSeleccionarReporte(reporteId) }
     Scaffold(
         containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = { ExpressiveHeader(if (reporteId == null) "Administración" else "Detalle del reporte", onVolver = ::volver) },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp)) {
-            PrimaryTabRow(selectedTabIndex = tabs.indexOf(tab), containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(
+            Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).padding(horizontal = 16.dp),
+        ) {
+            PrimaryTabRow(
+                selectedTabIndex = tabs.indexOf(tab),
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
                 tabs.forEach { opcion ->
                     Tab(selected = tab == opcion, onClick = {
                         if (!enviandoReporte && !enviandoRevision) {
@@ -69,7 +80,10 @@ internal fun AdminRemotoScreen(
                             rechazando = null
                             reporteId = null
                         }
-                    }, text = { Text(opcion.etiqueta, style = MaterialTheme.typography.labelSmall) })
+                    }, text = { Text(opcion.etiqueta, style = MaterialTheme.typography.labelSmall) },
+                        selectedContentColor = MaterialTheme.colorScheme.onSurface,
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
             when (tab) {
@@ -101,20 +115,28 @@ private fun RevisionPendiente(
     when {
         state.cargando -> CargaPanel("Cargando el panel…")
         state.error -> ErrorPanel(state.aviso, recargar)
-        state.pendientes.isEmpty() -> Column(Modifier.padding(top = 16.dp)) {
-            mensaje?.let { Text(it, Modifier.padding(bottom = 8.dp)) }
+        state.pendientes.isEmpty() -> Column(
+            Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            mensaje?.let { AvisoRevision(it) }
             EstadoVacioCard("Sin publicaciones pendientes", "No hay contenido pendiente en esta pestaña.")
         }
         else -> LazyColumn(
             contentPadding = PaddingValues(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                Text("Esperan revisión humana", style = MaterialTheme.typography.titleMedium)
-                if (enviando) LinearProgressIndicator(Modifier.fillMaxWidth())
-                mensaje?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Esperan revisión humana",
+                        color = MaterialTheme.colorScheme.onBackground,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    if (enviando) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    mensaje?.let { AvisoRevision(it) }
+                }
             }
             items(state.pendientes, key = { it.id }) { publicacion ->
-                TarjetaPanel {
+                TarjetaPanel(espaciado = 16.dp) {
                     Text(publicacion.titulo, style = MaterialTheme.typography.titleMedium)
                     val metadatos = listOfNotNull(publicacion.organizador,
                         publicacion.fechaHora?.format(formatoFechaPanel), publicacion.categoria)
@@ -123,13 +145,26 @@ private fun RevisionPendiente(
                     Text(publicacion.descripcion)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         Button(onClick = { aprobar(publicacion.id) }, enabled = !enviando,
-                            modifier = Modifier.weight(1f)) { Text("Aprobar") }
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Aprobar") }
                         Button(onClick = { rechazar(publicacion.id) }, enabled = !enviando,
-                            colors = coloresDestructivos(), modifier = Modifier.weight(1f)) { Text("Rechazar") }
+                            colors = coloresDestructivos(), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Rechazar") }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AvisoRevision(mensaje: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Text(mensaje, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -255,10 +290,17 @@ private fun FiltrosRemotos() {
 }
 
 @Composable
-private fun TarjetaPanel(contenido: @Composable ColumnScope.() -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = MaterialTheme.shapes.large,
-        modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = contenido)
+private fun TarjetaPanel(
+    espaciado: androidx.compose.ui.unit.Dp = 8.dp,
+    contenido: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(espaciado), content = contenido)
     }
 }
 
@@ -299,6 +341,27 @@ private fun coloresDestructivos() = ButtonDefaults.buttonColors(
 private fun TipoContenido.etiqueta() = if (this == TipoContenido.LOBBY) "Lobby" else "Mensaje"
 private fun EstadoReporte.etiqueta() = name.lowercase().replaceFirstChar { it.uppercase() }
 private fun motivoVisible(codigo: String) = MotivoReporte.entries.firstOrNull { it.name == codigo }?.texto ?: codigo
+
+@Preview(name = "Revisión con aviso · Light", widthDp = 360, heightDp = 780)
+@Preview(name = "Revisión con aviso · Dark", widthDp = 360, heightDp = 780, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun RevisionConAvisoPreview() = MyApplicationTheme {
+    AuroraBackground(modifier = Modifier.fillMaxSize()) {
+        AdminRemotoScreen(
+            administrador = false,
+            revision = RevisionLocalUiState("", listOf(PublicacionPendiente(
+                id = "revision-preview", titulo = "Fútbol al caer la tarde",
+                descripcion = "Nos encontramos en la cancha de Los Pinos.",
+                organizador = "Lucía Ramos", categoria = "Fútbol",
+            ))),
+            enviandoRevision = false, mensajeRevision = "Publicación aprobada",
+            reportes = null, detalle = null, enviandoReporte = false, mensajeReporte = null,
+            onRevisar = { _, _, _ -> }, onRecargarRevision = {},
+            onCargarReportes = {}, onSeleccionarReporte = {},
+            onResolverReporte = { _, _, _ -> }, onVolver = {},
+        )
+    }
+}
 
 @Preview(name = "Revisión vacía · Light", showBackground = true)
 @Preview(name = "Revisión vacía · Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)

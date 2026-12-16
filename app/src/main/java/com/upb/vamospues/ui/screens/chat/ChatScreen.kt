@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -124,7 +126,7 @@ fun ChatScreen(
         },
         snackbarHost = { if (snackbarHostState != null) SnackbarHost(snackbarHostState) },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp)) {
                 when (state) {
                     ChatUiState.Cargando -> ChatCargando()
@@ -142,7 +144,7 @@ fun ChatScreen(
                     ChatUiState.SinMensajes -> {
                         BannerDisponible(tituloLobby, confirmados)
                         Box(
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                            modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp),
                             contentAlignment = Alignment.TopCenter,
                         ) {
                             EstadoVacioCard(
@@ -278,10 +280,11 @@ private fun Conversacion(
     val dias = remember(mensajes) { mensajes.groupBy { it.fecha }.entries.reversed() }
     LazyColumn(
         state = lista,
-        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        modifier = modifier.fillMaxWidth().padding(top = 8.dp).clipToBounds()
+            .semantics { liveRegion = LiveRegionMode.Polite },
         reverseLayout = true,
         verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top),
-        contentPadding = PaddingValues(vertical = 16.dp),
+        contentPadding = PaddingValues(vertical = 8.dp),
     ) {
         items(encuestas.asReversed(), key = { "encuesta-${it.id}" }) {
             Encuesta(it, soloLectura, onVotar)
@@ -299,7 +302,7 @@ private fun Conversacion(
                 }
                 Text(
                     text = dia,
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     style = MaterialTheme.typography.labelSmall,
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
