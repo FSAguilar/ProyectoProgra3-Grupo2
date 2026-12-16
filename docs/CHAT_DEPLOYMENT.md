@@ -2,6 +2,10 @@
 
 CHAT-01 prepara los artefactos y pruebas locales. La migración, la configuración del gateway, el despliegue y las pruebas entre dispositivos se realizan manualmente.
 
+## Actualización MEJ-04 y MEJ-08
+
+CHAT-01 conserva su migración original. Para actualizar un entorno con CHAT-01, aplica `005_ciclo_lobby.sql` como parte del [despliegue de las mejoras](MEJORAS_DEPLOYMENT.md) y actualiza **ambas** funciones del chat con sus bundles de `dist`. El umbral 1 no introduce una migración por sí mismo. Usa los casos 29–32 del [inventario manual](../backend/sqlitecloud/tests/manual/mejoras/README.md) para comprobar bloqueo, historial, reactivación y solo lectura. Las operaciones mantienen los cursores y el contrato de idempotencia. `organizadorId` es aditivo.
+
 ## A · Preparación
 
 1. Abre el [Dashboard de SQLite Cloud](https://dashboard.sqlitecloud.io) y elige el proyecto correspondiente a la URL existente de VamosPues. En el inventario del proyecto, la base es `vamospues_dbbuc.db`. Comprueba que sea la base del entorno elegido.
@@ -60,6 +64,6 @@ Ambos reciben `Content-Type: application/json` y `{ "firebaseToken": "ID_TOKEN",
 | 403 con cuenta válida | Revisa correo verificado, estado de cuenta, membresía, mínimo y estado del lobby. Valida que las reglas del gateway coincidan con las de vp2. |
 | 404 | Si devuelve LOBBY_NOT_FOUND, verifica el ID y la base. Si responde el gateway, revisa el nombre, la ruta y el despliegue de la función. |
 | 503 | Comprueba la tabla e índices, salida a claves de Firebase, permisos SQL y afinidad de la conexión durante la transacción. |
-| Chat bloqueado | Comprueba las participaciones confirmadas y el estado. El organizador tiene acceso como miembro. Solo ocupa una plaza si existe una participación histórica confirmada con su UID. |
+| Chat bloqueado | Comprueba el estado y que exista un confirmado distinto del organizador. Con cero, el organizador solo puede consultar historial previo cuando existe. |
 | Mensajes sin actualizar | Confirma que el destino esté visible, que la red esté validada y que el cursor pertenezca al lobby. Revisa los errores sin incluir el token en logs. |
 | Error Gradle o release | Comprueba JDK, SDK, Gradle, firma local y diagnóstico de R8. Contrasta con [el plan de release](RELEASE_TEST_PLAN.md) antes de cambiar la configuración. |
