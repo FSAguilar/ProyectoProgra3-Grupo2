@@ -4,7 +4,7 @@
 
 ## Descripción general
 
-VamosPues es una aplicación Android para encontrar y organizar encuentros grupales como partidos de fútbol o vóley, salidas al cine y partidas de juegos de mesa. Es un proyecto académico de **Programación 3**. La versión **0.2.0** corresponde a la entrega P-13. La rama de integración P-09 conecta el dominio a SQLite Cloud mediante REST y conserva MVVM y las cachés auxiliares. [Integración final](docs/api/INTEGRACION_FINAL.md).
+VamosPues es una aplicación Android para encontrar y organizar encuentros grupales como partidos de fútbol o vóley, salidas al cine y partidas de juegos de mesa. Es un proyecto académico de **Programación 3**.
 
 ## Funcionalidades implementadas
 
@@ -179,25 +179,10 @@ En Windows usa `.\gradlew.bat` con los mismos nombres de tarea. Para `connectedD
 
 Las pruebas unitarias usan JUnit y MockWebServer para simular respuestas HTTP. Las pruebas instrumentadas comprueban persistencia, migraciones y comportamiento de repositorios y ViewModels. Las consultas de conexión real son opt-in mediante `VAMOSPUES_GEOAPIFY_LIVE=true`, `VAMOSPUES_CALENDARIFIC_LIVE=true` o `VAMOSPUES_OPENMETEO_LIVE=true`. Geoapify y Calendarific requieren sus claves configuradas.
 
-## Estado actual y trabajo futuro
+## Estado actual 
 
-La aplicación usa Firebase Authentication para la sesión y SQLite Cloud como fuente del dominio. El API no devuelve el código de invitación ni el karma del organizador en Detalle. Mis lobbies no incluye ubicación ni check-in propio. El trabajo futuro incluye:
-
-- Cloud Firestore.
-- Google Maps Compose y Fused Location Provider.
-- Validación real de asistencia mediante QR y GPS.
-- Chat remoto, reportes remotos y moderación mediante IA.
+La aplicación usa Firebase Authentication para la sesión y SQLite Cloud como fuente del dominio. El API no devuelve el código de invitación ni el karma del organizador en Detalle.
 
 ## Equipo y flujo de trabajo
-
-En la primera fase, la **persona A** trabajó en tema, componentes, Explorar, Crear lobby, Moderación, Detalle y Reportar. La **persona B** trabajó en navegación, configuración, Check-in, Chat, Perfil y Administración.
-
-En la segunda fase:
-
-- **Persona A** — Geoapify y localizaciones.
-- **Persona B** — Open-Meteo.
-- **Persona C** — Calendarific, completado con apoyo de A.
-- **Persona D** — QR Server y persistencia permanente.
-- **P-13** — Integración final de las implementaciones.
 
 `main` mantiene las entregas estables y `develop` reúne la integración del equipo. El trabajo se organiza en ramas `feature/<área>-<descripción>`, con commits acotados y Pull Requests revisados antes de integrar a `develop`. Las ramas `chore/release-<versión>` preparan cada lanzamiento desde `develop`.
