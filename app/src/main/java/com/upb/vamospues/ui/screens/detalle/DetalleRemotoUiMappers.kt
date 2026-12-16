@@ -38,6 +38,7 @@ fun detalleLobbyUi(
             ParticipanteUi(it.nombre ?: "Participante", textoEstadoParticipacion(it.estado))
         },
         nombreUsuarioActual = nombreUsuarioActual,
+        cancelado = resumen.cancelado,
     )
 }
 

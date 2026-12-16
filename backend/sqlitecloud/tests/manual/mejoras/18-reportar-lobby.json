@@ -1,0 +1,9 @@
+{
+  "firebaseToken": "ID_TOKEN",
+  "datos": {
+    "tipo": "LOBBY",
+    "contenidoId": "LOBBY_ID",
+    "motivo": "ACTIVIDAD_PELIGROSA",
+    "detalle": "Detalle de prueba"
+  }
+}

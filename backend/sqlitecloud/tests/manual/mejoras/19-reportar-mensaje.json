@@ -1,0 +1,8 @@
+{
+  "firebaseToken": "ID_TOKEN",
+  "datos": {
+    "tipo": "MENSAJE",
+    "contenidoId": "MENSAJE_ID",
+    "motivo": "ACOSO"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "firebaseToken": "ID_TOKEN",
+  "datos": {
+    "lobbyId": "LOBBY_ID",
+    "mensajeId": "804de9ab-84d2-4036-9cc1-cca9aa7f7554",
+    "texto": "Mensaje de prueba"
+  }
+}

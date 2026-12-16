@@ -232,7 +232,7 @@ if(!str(q.lobbyId)||!str(q.usuarioId)) return fail("MISSING_PARAMS", "Faltan ide
 const l=await one("SELECT id,organizadorId FROM lobbies WHERE id=?",q.lobbyId);
 if(!l) return fail("LOBBY_NOT_FOUND", "Lobby inexistente");
 if(!await actor(q.usuarioId)) return fail("USER_NOT_FOUND", "Usuario inexistente");
-const rows=await sql(`SELECT p.lobbyId,p.usuarioId,u.nombre,p.fechaUnion,p.estado,p.checkInRealizado FROM participaciones p JOIN usuarios u ON u.id=p.usuarioId WHERE p.lobbyId=? AND (?=? OR p.usuarioId=?) ORDER BY p.fechaUnion`,q.lobbyId,q.usuarioId,l.organizadorId,q.usuarioId);
+const rows=await sql(`SELECT p.lobbyId,p.usuarioId,u.nombre,u.reputacionKarma,p.fechaUnion,p.estado,p.checkInRealizado FROM participaciones p JOIN usuarios u ON u.id=p.usuarioId WHERE p.lobbyId=? AND (?=? OR p.usuarioId=?) ORDER BY p.fechaUnion`,q.lobbyId,q.usuarioId,l.organizadorId,q.usuarioId);
 return ok("OK", "Participaciones consultadas",rows);
 })();
 });

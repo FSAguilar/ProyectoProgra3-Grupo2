@@ -1,5 +1,6 @@
 package com.upb.vamospues.ui.screens.chat
 
+import java.time.LocalDate
 import java.time.LocalTime
 
 sealed interface ChatUiState {
@@ -20,6 +21,8 @@ sealed interface ChatUiState {
     data object Cargando : ChatUiState
 
     data object Error : ChatUiState
+
+    data object SinAcceso : ChatUiState
 }
 
 data class MensajeChatUi(
@@ -28,6 +31,9 @@ data class MensajeChatUi(
     val texto: String,
     val hora: LocalTime,
     val esPropio: Boolean,
+    val fecha: LocalDate? = null,
+    val autorId: String = "",
+    val organizador: Boolean = false,
 )
 
 data class EncuestaChatUi(

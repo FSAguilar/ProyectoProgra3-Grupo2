@@ -1,10 +1,10 @@
-# VamosPues 0.2.5 — plan de pruebas de release
+# VamosPues 0.3.0 — plan de pruebas de release
 
 ## Datos de la compilación
 
 - Application ID: `com.upb.vamospues`
-- Version name: `0.2.5`
-- Version code: `2`
+- Version name: `0.3.0`
+- Version code: `3`
 - Distribución: APK privado mediante Firebase App Distribution
 - Requisito: `MODO_DEMO=false` en release
 

@@ -8,4 +8,6 @@ data class DetalleLobbyRemoto(
     val participantesVisibles: List<ParticipanteVisible>? = null,
     val codigoInvitacion: String? = null,
     val karmaOrganizador: Int? = null,
+    val sinDependencias: Boolean? = null,
+    val motivoRechazo: String? = null,
 )

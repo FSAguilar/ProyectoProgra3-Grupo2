@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -117,7 +118,10 @@ private fun presentacion(lobby: DetalleLobbyUi, accion: AccionDetalle): Presenta
             "Finalizado", "El chat está en modo solo lectura.", "Evento finalizado", false,
         )
         AccionDetalle.BLOQUEADO -> PresentacionAccion(
-            "Bloqueado", "Bloqueado por incumplir las normas de seguridad.", "Lobby bloqueado", false, alerta = true,
+            if (lobby.cancelado) "Cancelado" else "Bloqueado",
+            if (lobby.cancelado) "El organizador canceló el lobby. El chat queda en solo lectura."
+            else "Bloqueado por moderación.",
+            if (lobby.cancelado) "Lobby cancelado" else "Lobby bloqueado", false, alerta = !lobby.cancelado,
         )
         AccionDetalle.EN_REVISION -> PresentacionAccion(
             "En revisión", "El lobby aún no es visible: está en revisión de moderación.", "En revisión", false,
@@ -143,6 +147,7 @@ fun DetalleLobbyScreen(
     participacion: (@Composable () -> Unit)? = null,
     /** Slot opcional debajo de UbicacionBlock; P-13 lo llena con `WeatherSection`. */
     clima: (@Composable () -> Unit)? = null,
+    accionesMenu: List<Pair<String, () -> Unit>>? = null,
 ) {
     val colores = MaterialTheme.colorScheme
     Scaffold(
@@ -158,7 +163,7 @@ fun DetalleLobbyScreen(
                     }
                 },
                 actions = {
-                    if (state is DetalleUiState.Contenido) {
+                    if (state is DetalleUiState.Contenido && accionesMenu?.isEmpty() != true) {
                         Box {
                             IconButton(onClick = { onMenuAbiertoChange(true) }) {
                                 Icon(Icons.Rounded.MoreVert, contentDescription = "Más opciones")
@@ -168,15 +173,14 @@ fun DetalleLobbyScreen(
                                 onDismissRequest = { onMenuAbiertoChange(false) },
                                 containerColor = colores.surfaceContainer,
                                 shape = MaterialTheme.shapes.medium,
-                                modifier = Modifier.width(160.dp),
+                                modifier = Modifier.widthIn(min = 160.dp),
                             ) {
-                                DropdownMenuItem(
-                                    text = { Text("Reportar", style = MaterialTheme.typography.bodyMedium) },
-                                    onClick = {
+                                (accionesMenu ?: listOf("Reportar" to onReportar)).forEach { (etiqueta, accion) ->
+                                    DropdownMenuItem(text = { Text(etiqueta) }, onClick = {
                                         onMenuAbiertoChange(false)
-                                        onReportar()
-                                    },
-                                )
+                                        accion()
+                                    })
+                                }
                             }
                         }
                     }

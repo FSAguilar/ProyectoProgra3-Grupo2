@@ -1,0 +1,8 @@
+{
+  "firebaseToken": "ID_TOKEN",
+  "datos": {
+    "id": "REPORTE_ID",
+    "accion": "DESCARTAR",
+    "motivo": "La evidencia no confirma el motivo."
+  }
+}

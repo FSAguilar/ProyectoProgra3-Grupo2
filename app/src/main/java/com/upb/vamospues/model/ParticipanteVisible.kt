@@ -10,4 +10,5 @@ data class ParticipanteVisible(
     val estado: EstadoParticipacion,
     val checkInRealizado: Boolean,
     val nombre: String? = null,
+    val karma: Int? = null,
 )

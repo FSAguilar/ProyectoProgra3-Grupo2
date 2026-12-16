@@ -49,18 +49,19 @@ fun NavGraph(
     val navController = rememberNavController()
     val entradaActual by navController.currentBackStackEntryAsState()
     val rutaActual = entradaActual?.destination?.route
+    val rutaPestana = if (rutaActual == Rutas.CHAT_LOBBY) Rutas.CHAT else rutaActual
 
     AuroraBackground(modifier = Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = Color.Transparent,
             bottomBar = {
-                if (destinosInferiores.any { it.ruta == rutaActual }) {
+                if (destinosInferiores.any { it.ruta == rutaPestana }) {
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f),
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     ) {
                         destinosInferiores.forEach { destino ->
-                            val selected = destino.ruta == rutaActual
+                            val selected = destino.ruta == rutaPestana
                             NavigationBarItem(
                                 selected = selected,
                                 onClick = {
@@ -117,7 +118,15 @@ fun NavGraph(
                         }
                     },
                 )
-                chatGraph()
+                chatGraph(
+                    onChat = { navController.navigate(Rutas.chat(it)) },
+                    onExplorar = {
+                        if (!navController.popBackStack(Rutas.EXPLORAR, inclusive = false)) {
+                            navController.navigate(Rutas.EXPLORAR)
+                        }
+                    },
+                    onVolver = { navController.navigateUp() },
+                )
                 perfilGraph(
                     onAdmin = { navController.navigate(Rutas.ADMIN) },
                     usuarioSesion = usuarioSesion,
@@ -136,15 +145,20 @@ fun NavGraph(
                     onVerLobby = { lobbyId ->
                         navController.navigate(Rutas.detalle(lobbyId)) { popUpTo(Rutas.EXPLORAR) }
                     },
-                    onEditarLobby = {
-                        if (!navController.popBackStack(Rutas.CREAR_LOBBY, inclusive = false)) {
-                            navController.navigate(Rutas.CREAR_LOBBY)
+                    onEditarLobby = { lobbyId ->
+                        if (com.upb.vamospues.Config.MODO_DEMO) {
+                            if (!navController.popBackStack(Rutas.CREAR_LOBBY, inclusive = false)) {
+                                navController.navigate(Rutas.CREAR_LOBBY)
+                            }
+                        } else {
+                            navController.navigate(Rutas.detalle(lobbyId, editar = true))
                         }
                     },
                     onVolver = { navController.navigateUp() },
                 )
                 detalleGraph(
                     onCheckIn = { navController.navigate(Rutas.checkin(it)) },
+                    onChat = { navController.navigate(Rutas.chat(it)) },
                     onVolver = { navController.navigateUp() },
                 )
                 checkInGraph(onVolver = { navController.navigateUp() })

@@ -25,6 +25,7 @@ internal fun ParticipacionDetalleDto.aParticipanteVisible(): ParticipanteVisible
         estado = codigoAEstadoParticipacion(requireNotNull(estado)),
         checkInRealizado = checkInRealizado.aBooleano(),
         nombre = requireNotNull(nombre),
+        karma = reputacionKarma,
     )
 
 private fun Int?.aBooleano(): Boolean = when (this) {

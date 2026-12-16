@@ -1,3 +1,14 @@
-VamosPues v0.2.5 (código 2) — Lanzamiento académico.
-Distribución privada mediante Firebase App Distribution. APK release firmado para probar autenticación, organización de encuentros, lobbies, servicios REST, persistencia local y remota y QR.
-Requiere Android 7.0 o superior. Destinado al equipo y al docente para evaluación académica.
+VamosPues v0.3.0 (código 3) — Lanzamiento definitivo.
+Distribución privada mediante Firebase App Distribution. APK y AAB release firmados con MODO_DEMO=false.
+
+Novedades de la versión:
+- Chat grupal mediante SQLite Cloud.
+- Chat habilitado desde el primer participante confirmado.
+- Gestión de participantes y consulta de perfiles.
+- Eliminación y cancelación de lobbies propios.
+- Revisión humana de publicaciones.
+- Reportes de lobbies y mensajes.
+- Panel de administración.
+- Mejoras visuales y correcciones de estabilidad.
+
+Requiere Android 7.0 o superior.

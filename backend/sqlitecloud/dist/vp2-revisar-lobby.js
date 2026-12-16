@@ -170,152 +170,43 @@ async function vp2UpdateLobbyData(datos, uid) {
 
 const auth = await authenticate(request);
 if (auth.error) return auth.error;
-const datos = Object.fromEntries(["id","aprobar"].filter(field => Object.hasOwn(auth.datos, field)).map(field => [field, auth.datos[field]]));
+const datos = Object.fromEntries(["id","aprobar","motivo"].filter(field => Object.hasOwn(auth.datos, field)).map(field => [field, auth.datos[field]]));
 return vp2Transaction(true, async () => {
 const denied = await vp2RequireActive(auth.uid, ["REVISOR","ADMINISTRADOR"]);
 if (denied) return denied;
-const vp2Request = { params: { ...datos, usuarioId: auth.uid }, data: datos };
+const vp2Request = { params: { ...datos }, data: datos };
 return (async () => {
-function ok(code, message, payload) {
-    return {
-        status: code === "CREATED" ? 201 : 200,
-        data: {
-            success: true,
-            code,
-            message,
-            payload
-        }
-    };
+function vp2Id(value) {
+    return typeof value === "string" && value.length > 0 && value.length <= 128 && value === value.trim();
 }
 
-function fail(code, message) {
-    const statuses = {
-        MISSING_PARAMS: 400,
-        INVALID_DATA: 400,
-
-        FORBIDDEN: 403,
-        USER_INACTIVE: 403,
-        INVALID_INVITATION: 403,
-        AGE_VERIFICATION_REQUIRED: 403,
-
-        USER_NOT_FOUND: 404,
-        CATEGORY_NOT_FOUND: 404,
-        LOBBY_NOT_FOUND: 404,
-        PARTICIPATION_NOT_FOUND: 404,
-
-        ALREADY_EXISTS: 409,
-        INVALID_STATE: 409,
-        LOBBY_FULL: 409,
-
-        INVALID_DATE: 422
-    };
-
-    return {
-        status: statuses[code] ?? 500,
-        data: {
-            success: false,
-            code,
-            message,
-            payload: null
-        }
-    };
+function vp2Text(value, max) {
+    if (typeof value !== "string") return null;
+    const text = value.trim();
+    return text && !text.includes("\u0000") && !/[\uD800-\uDFFF]/u.test(text) && [...text].length <= max ? text : null;
 }
 
-
-const q = vp2Request.params ?? {};
-const d = vp2Request.data ?? {};
-
-const str = v =>
-    typeof v === "string" && v.trim().length > 0;
-
-const sql = (s, ...args) =>
-    connection.sql(s, ...args);
-
-const one = async (s, ...args) =>
-    (await sql(s, ...args))[0] ?? null;
-
-async function actor(id) {
-    return one(
-        "SELECT id, estado FROM usuarios WHERE id = ?",
-        id
-    );
+if (!vp2Id(datos.id)) return vp2Result(400, "MISSING_PARAMS", "Lobby requerido");
+if (typeof datos.aprobar !== "boolean") return vp2Result(400, "INVALID_DATA", "Decisión requerida");
+const motivo = datos.aprobar ? null : vp2Text(datos.motivo, 500);
+const [lobby] = await connection.sql(`
+    SELECT l.estado, l.cupoMaximo,
+        (SELECT COUNT(*) FROM participaciones p
+         WHERE p.lobbyId = l.id AND p.estado = 'CONFIRMADA') AS confirmados
+    FROM lobbies l WHERE l.id = ?
+`, datos.id);
+if (!lobby) return vp2Result(404, "LOBBY_NOT_FOUND", "Lobby inexistente");
+if (lobby.estado !== "PENDIENTE_MODERACION") {
+    return vp2Result(409, "INVALID_STATE", "El lobby ya no está pendiente de revisión");
 }
-
-// Usar solo despues de superar las pruebas de transacciones.
-async function tx(work) { return work(); }
-
-if (!str(q.id) || !str(q.usuarioId)) {
-    return fail(
-        "MISSING_PARAMS",
-        "Faltan identificadores"
-    );
-}
-
-if (typeof d.aprobar !== "boolean") {
-    return fail(
-        "INVALID_DATA",
-        "aprobar debe ser un booleano"
-    );
-}
-
-return tx(async () => {
-
-    const u = await actor(q.usuarioId);
-
-    if (!u) {
-        return fail(
-            "USER_NOT_FOUND",
-            "Usuario inexistente"
-        );
-    }
-
-    if (u.estado !== "ACTIVA") {
-        return fail(
-            "USER_INACTIVE",
-            "Cuenta inactiva"
-        );
-    }
-
-    const l = await one(
-        "SELECT id, titulo, estado FROM lobbies WHERE id = ?",
-        q.id
-    );
-
-    if (!l) {
-        return fail(
-            "LOBBY_NOT_FOUND",
-            "Lobby inexistente"
-        );
-    }
-
-    if (l.estado !== "PENDIENTE_MODERACION") {
-        return fail(
-            "INVALID_STATE",
-            "El lobby no esta pendiente de moderacion"
-        );
-    }
-
-    const nuevoEstado = d.aprobar
-        ? "ACTIVO"
-        : "BLOQUEADO";
-
-    const rows = await sql(`
-        UPDATE lobbies
-        SET estado = ?
-        WHERE id = ?
-        AND estado = 'PENDIENTE_MODERACION'
-        RETURNING id, titulo, estado
-    `, nuevoEstado, q.id);
-
-    if (rows.length !== 1) {
-        throw new Error("Revision inconsistente");
-    }
-
-    return ok(
-        "UPDATED",
-        d.aprobar ? "Lobby aprobado" : "Lobby rechazado",
-        rows[0]
-    );
-});
+if (!datos.aprobar && !motivo) return vp2Result(400, "INVALID_DATA", "Escribe un motivo de 1 a 500 caracteres");
+const nuevoEstado = datos.aprobar ? (lobby.confirmados >= lobby.cupoMaximo ? "LLENO" : "ACTIVO") : "BLOQUEADO";
+const [resultado] = await connection.sql(`
+    UPDATE lobbies SET estado = ?, motivoRechazo = ?
+    WHERE id = ? AND estado = 'PENDIENTE_MODERACION'
+    RETURNING id, titulo, estado
+`, nuevoEstado, motivo, datos.id);
+if (!resultado) throw new Error("Revisión inconsistente");
+return vp2Result(200, "UPDATED", datos.aprobar ? "Lobby aprobado" : "Lobby rechazado", resultado);
 })();
 });

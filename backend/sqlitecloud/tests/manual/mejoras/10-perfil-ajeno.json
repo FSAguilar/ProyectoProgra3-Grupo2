@@ -1,0 +1,7 @@
+{
+  "firebaseToken": "ID_TOKEN",
+  "datos": {
+    "lobbyId": "LOBBY_ID",
+    "usuarioId": "USUARIO_ID"
+  }
+}

@@ -101,6 +101,8 @@ fun ResultadoPublicacionScreen(
     lobbyId: String = LobbyDemoId,
     tituloLobby: String? = null,
     resumenLobby: String? = null,
+    motivoRechazo: String? = null,
+    modoReal: Boolean = false,
 ) {
     var resultado by rememberSaveable(estadoInicial) {
         mutableStateOf(
@@ -117,6 +119,8 @@ fun ResultadoPublicacionScreen(
         resultado = resultado,
         tituloLobby = tituloLobby,
         resumenLobby = resumenLobby,
+        modoReal = modoReal,
+        motivoRechazo = motivoRechazo,
         onAccion = onAccion,
         onBackClick = onBackClick,
         modifier = modifier,
@@ -144,6 +148,8 @@ private fun VistaResultadoPublicacion(
     selectorDemo: @Composable () -> Unit = {},
     tituloLobby: String? = null,
     resumenLobby: String? = null,
+    motivoRechazo: String? = null,
+    modoReal: Boolean = false,
 ) {
     val colores = MaterialTheme.colorScheme
     val colorEstado = when (resultado) {
@@ -192,7 +198,12 @@ private fun VistaResultadoPublicacion(
                         style = MaterialTheme.typography.labelSmall,
                     )
                 }
-                MensajeModeracion(resultado, colorEstado)
+                val mensajeReal = if (!modoReal) null else when (resultado) {
+                    ResultadoModeracion.Rechazado -> motivoRechazo?.let { "Motivo: $it" } ?: "Esta revisión no registró un motivo."
+                    ResultadoModeracion.Publicado -> "Tu lobby ya está publicado."
+                    ResultadoModeracion.EnRevision -> null
+                }
+                MensajeModeracion(resultado, colorEstado, mensajeReal)
                 Surface(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp),
                     color = colores.surface,
@@ -220,7 +231,7 @@ private fun VistaResultadoPublicacion(
 }
 
 @Composable
-private fun MensajeModeracion(resultado: ResultadoModeracion, colorEstado: Color) {
+private fun MensajeModeracion(resultado: ResultadoModeracion, colorEstado: Color, mensaje: String?) {
     val colores = MaterialTheme.colorScheme
     val publicado = resultado == ResultadoModeracion.Publicado
     val fondo = if (publicado) {
@@ -249,7 +260,7 @@ private fun MensajeModeracion(resultado: ResultadoModeracion, colorEstado: Color
             textAlign = TextAlign.Center,
         )
         Text(
-            resultado.mensaje,
+            mensaje ?: resultado.mensaje,
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
         )

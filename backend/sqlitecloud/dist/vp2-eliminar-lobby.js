@@ -174,70 +174,31 @@ const datos = Object.fromEntries(["id"].filter(field => Object.hasOwn(auth.datos
 return vp2Transaction(true, async () => {
 const denied = await vp2RequireActive(auth.uid);
 if (denied) return denied;
-const vp2Request = { params: { ...datos, usuarioId: auth.uid }, data: datos };
+const vp2Request = { params: { ...datos }, data: datos };
 return (async () => {
-function ok(code, message, payload) {
-    return {
-        status: code === "CREATED" ? 201 : 200,
-        data: {
-            success: true,
-            code,
-            message,
-            payload
-        }
-    };
+function vp2Id(value) {
+    return typeof value === "string" && value.length > 0 && value.length <= 128 && value === value.trim();
 }
 
-function fail(code, message) {
-    const statuses = {
-        MISSING_PARAMS: 400,
-        INVALID_DATA: 400,
-
-        FORBIDDEN: 403,
-        USER_INACTIVE: 403,
-        INVALID_INVITATION: 403,
-        AGE_VERIFICATION_REQUIRED: 403,
-
-        USER_NOT_FOUND: 404,
-        CATEGORY_NOT_FOUND: 404,
-        LOBBY_NOT_FOUND: 404,
-        PARTICIPATION_NOT_FOUND: 404,
-
-        ALREADY_EXISTS: 409,
-        INVALID_STATE: 409,
-        LOBBY_FULL: 409,
-        HAS_DEPENDENCIES: 409,
-
-        INVALID_DATE: 422
-    };
-
-    return {
-        status: statuses[code] ?? 500,
-        data: {
-            success: false,
-            code,
-            message,
-            payload: null
-        }
-    };
+function vp2Text(value, max) {
+    if (typeof value !== "string") return null;
+    const text = value.trim();
+    return text && !text.includes("\u0000") && !/[\uD800-\uDFFF]/u.test(text) && [...text].length <= max ? text : null;
 }
 
-const q = vp2Request.params ?? {};
-const d = vp2Request.data ?? {};
-const str = v => typeof v === "string" && v.trim().length > 0;
-const sql = (s, ...args) => connection.sql(s, ...args);
-const one = async (s, ...args) => (await sql(s, ...args))[0] ?? null;
-// Usar solo después de superar la prueba de transacciones.
-async function tx(work) { return work(); }
-if(!str(q.id)||!str(q.usuarioId)) return fail("MISSING_PARAMS", "Faltan identificadores");
-return tx(async()=>{
- const l=await one("SELECT id,organizadorId,estado FROM lobbies WHERE id=?",q.id);
- if(!l) return fail("LOBBY_NOT_FOUND", "Lobby inexistente");
- if(l.organizadorId!==q.usuarioId) return fail("FORBIDDEN", "Solo el organizador puede eliminar en esta demo");
- if(!["PENDIENTE_MODERACION","ACTIVO","LLENO"].includes(l.estado)) return fail("INVALID_STATE", "Estado no eliminable en esta demo");
- if(await one("SELECT 1 FROM participaciones WHERE lobbyId=? LIMIT 1",q.id)) return fail("HAS_DEPENDENCIES", "El lobby tiene participaciones");
- const rows=await sql("DELETE FROM lobbies WHERE id=? RETURNING id,titulo",q.id);
- return ok("DELETED", "Lobby eliminado",rows[0]);
-});
+if (!vp2Id(datos.id)) return vp2Result(400, "MISSING_PARAMS", "Lobby requerido");
+const [lobby] = await connection.sql("SELECT organizadorId, estado FROM lobbies WHERE id = ?", datos.id);
+if (!lobby) return vp2Result(404, "LOBBY_NOT_FOUND", "Lobby inexistente");
+if (lobby.organizadorId !== auth.uid) return vp2Result(403, "FORBIDDEN", "Solo el organizador puede eliminar");
+if (!["PENDIENTE_MODERACION", "ACTIVO", "LLENO"].includes(lobby.estado)) {
+    return vp2Result(409, "INVALID_STATE", "El estado del lobby no permite eliminarlo");
+}
+const [dependencias] = await connection.sql(`SELECT
+    EXISTS(SELECT 1 FROM participaciones WHERE lobbyId = ?) OR
+    EXISTS(SELECT 1 FROM mensajes WHERE lobbyId = ?) OR
+    EXISTS(SELECT 1 FROM reportes WHERE lobbyId = ?) AS existen`, datos.id, datos.id, datos.id);
+if (dependencias.existen) return vp2Result(409, "HAS_DEPENDENCIES", "Cancela el lobby para conservar su historial");
+const [eliminado] = await connection.sql("DELETE FROM lobbies WHERE id = ? RETURNING id,titulo", datos.id);
+return vp2Result(200, "DELETED", "Lobby eliminado", eliminado);
 })();
 });

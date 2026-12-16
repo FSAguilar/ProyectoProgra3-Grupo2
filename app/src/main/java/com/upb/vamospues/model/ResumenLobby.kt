@@ -32,6 +32,7 @@ data class ResumenLobby(
     val requiereVerificacionEdad: Boolean? = null,
     val usuarioIdConsulta: String? = null,
     val checkInPropio: Boolean? = null,
+    val cancelado: Boolean = false,
 ) {
     /** Cupos según el conteo total del servidor, cuando la consulta lo incluye. */
     fun cuposDisponibles(): Int? =

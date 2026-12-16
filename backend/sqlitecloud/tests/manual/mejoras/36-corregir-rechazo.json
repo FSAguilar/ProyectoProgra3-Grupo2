@@ -1,0 +1,13 @@
+{
+  "firebaseToken": "ID_TOKEN",
+  "datos": {
+    "id": "LOBBY_ID",
+    "categoriaId": "CATEGORIA_ID",
+    "titulo": "Encuentro corregido",
+    "descripcion": "El punto de encuentro queda especificado.",
+    "cupoMaximo": 8,
+    "tipoAcceso": "CON_APROBACION",
+    "visibilidad": "PUBLICO",
+    "nivel": "PRINCIPIANTE"
+  }
+}

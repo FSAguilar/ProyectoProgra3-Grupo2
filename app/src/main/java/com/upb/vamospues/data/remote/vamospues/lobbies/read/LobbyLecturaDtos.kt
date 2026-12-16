@@ -45,6 +45,9 @@ data class LobbyDetalleDto(
     val categoria: String?,
     val organizador: String?,
     val participantesConfirmados: Int?,
+    @com.google.gson.annotations.SerializedName("canceladoEn") val canceladoEn: String? = null,
+    @com.google.gson.annotations.SerializedName("sinDependencias") val sinDependencias: Int? = null,
+    @com.google.gson.annotations.SerializedName("motivoRechazo") val motivoRechazo: String? = null,
 )
 
 /** `LobbyCategoria`: GET `get-lobbies-categoria?categoriaId`. Sin organizador, zona ni ubicación. */
@@ -115,4 +118,5 @@ data class MisLobbyDto(
     val esOrganizador: Int?,
     val estadoParticipacion: String?,
     val participantesConfirmados: Int?,
+    @com.google.gson.annotations.SerializedName("canceladoEn") val canceladoEn: String? = null,
 )

@@ -35,8 +35,9 @@ class RemoteModeracionComandos(
         usuarioId: String,
         aprobar: Boolean,
         identidad: UsuarioAutenticado?,
+        motivo: String? = null,
     ): ApiCallResult<EstadoLobby> =
-        dataSource.revisarLobby(lobbyId, aprobar, identidad)
+        dataSource.revisarLobby(lobbyId, aprobar, identidad, motivo)
             .validarYMapear(200, "UPDATED") { revisado ->
                 require(revisado.id == lobbyId && lobbyId.isNotBlank())
                 requireNotNull(revisado.titulo)

@@ -55,6 +55,11 @@ class LobbiesWriteRemoteDataSource(
         return ApiCallExecutor.execute { service.eliminarLobby(SolicitudAutenticada(token, EliminarLobbyDatosDto(id))) }
     }
 
+    suspend fun cancelarLobby(id: String, identidad: UsuarioAutenticado?): ApiCallResult<LobbyCanceladoDto> {
+        val token = obtenerToken(identidad) ?: return ApiCallResult.Failure(ApiFailureKind.ACCESS_UNAVAILABLE)
+        return ApiCallExecutor.execute { service.cancelarLobby(SolicitudAutenticada(token, EliminarLobbyDatosDto(id))) }
+    }
+
     private suspend fun obtenerToken(identidad: UsuarioAutenticado?): String? {
         if (proveedorToken == null) return ""
         if (identidad == null) return null

@@ -4,8 +4,6 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
@@ -35,6 +33,7 @@ fun NavGraphBuilder.moderacionGraph(
         val volver = onVolver ?: { regreso?.onBackPressed(); Unit }
         var titulo: String? = null
         var resumen: String? = null
+        var motivoRechazo: String? = null
         val estado = if (Config.modoDemoEnUi()) {
             argumento
         } else {
@@ -53,6 +52,11 @@ fun NavGraphBuilder.moderacionGraph(
                 is DetalleUiState.Contenido -> {
                     titulo = actual.lobby.titulo
                     resumen = actual.lobby.resumen
+                    motivoRechazo = actual.lobbyPersistido?.motivoRechazo
+                    if (actual.lobbyPersistido?.resumen?.cancelado == true) {
+                        DestinoProvisional("Lobby cancelado")
+                        return@composable
+                    }
                     when (actual.lobbyPersistido?.resumen?.estado) {
                     is com.upb.vamospues.model.estado.PendienteModeracion -> "PENDIENTE_REVISION"
                     is com.upb.vamospues.model.estado.Bloqueado -> "RECHAZADO"
@@ -62,18 +66,17 @@ fun NavGraphBuilder.moderacionGraph(
             }
         }
         val snackbar = remember { SnackbarHostState() }
-        val scope = rememberCoroutineScope()
         androidx.compose.foundation.layout.Box {
         ResultadoPublicacionScreen(
             estadoInicial = estado,
             tituloLobby = titulo,
             resumenLobby = resumen,
+            motivoRechazo = motivoRechazo,
+            modoReal = !Config.modoDemoEnUi(),
             lobbyId = if (Config.modoDemoEnUi()) "lobby-1" else argumento,
             onVolverExplorar = onVolverExplorar,
             onVerLobby = onVerLobby,
-            onEditarLobby = if (Config.modoDemoEnUi()) onEditarLobby else {
-                { _ -> scope.launch { snackbar.showSnackbar("Los lobbies rechazados todavía no se pueden editar.") }; Unit }
-            },
+            onEditarLobby = onEditarLobby,
             onBackClick = volver
         )
         SnackbarHost(snackbar, modifier = androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.BottomCenter))

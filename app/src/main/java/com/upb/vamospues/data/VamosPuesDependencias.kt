@@ -2,6 +2,9 @@ package com.upb.vamospues.data
 
 import android.content.Context
 import com.upb.vamospues.Config
+import com.upb.vamospues.data.chat.ChatRepository
+import com.upb.vamospues.data.chat.RemoteChatRepository
+import com.upb.vamospues.data.remote.vamospues.chat.ChatRemoteDataSource
 import com.upb.vamospues.data.auth.NotificadorAccesoRestringido
 import kotlinx.coroutines.flow.MutableSharedFlow
 import androidx.lifecycle.ViewModelProvider
@@ -60,6 +63,20 @@ class VamosPuesDependencias private constructor(appContext: Context) {
             authRepository,
             sesionRepository::identidadPara,
             NotificadorAccesoRestringido(::actualizarSesion),
+        )
+    }
+
+    val chatRepository: ChatRepository by lazy {
+        RemoteChatRepository(ChatRemoteDataSource.crear(authRepository), authRepository, sesionRepository)
+    }
+
+    val gestionContenido: com.upb.vamospues.data.remote.vamospues.moderacion.GestionContenidoRepository by lazy {
+        val retrofit = com.upb.vamospues.data.remote.RetrofitClient.crearVamosPuesAutenticado(
+            NotificadorAccesoRestringido(::actualizarSesion),
+        )
+        com.upb.vamospues.data.remote.vamospues.moderacion.GestionContenidoRepository(
+            retrofit.create(com.upb.vamospues.data.remote.vamospues.moderacion.GestionContenidoApi::class.java),
+            authRepository, sesionRepository,
         )
     }
 

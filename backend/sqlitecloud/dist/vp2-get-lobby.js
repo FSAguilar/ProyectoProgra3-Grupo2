@@ -235,13 +235,21 @@ const u = await actor(q.usuarioId);
 if (!u) return fail("USER_NOT_FOUND", "Usuario inexistente");
 const l = await one(`SELECT l.id, l.organizadorId, l.categoriaId, l.titulo, l.descripcion,
  l.fechaHora, l.zonaId, l.cupoMaximo, l.tipoAcceso, l.visibilidad, l.nivel, l.estado,
+ l.canceladoEn, CASE WHEN l.organizadorId = ? THEN l.motivoRechazo END AS motivoRechazo,
+ CASE WHEN l.organizadorId = ? THEN NOT (
+   EXISTS(SELECT 1 FROM participaciones p WHERE p.lobbyId = l.id) OR
+   EXISTS(SELECT 1 FROM mensajes m WHERE m.lobbyId = l.id) OR
+   EXISTS(SELECT 1 FROM reportes r WHERE r.lobbyId = l.id)
+ ) END AS sinDependencias,
  l.latitud, l.longitud, l.nombreLugar, l.direccion, l.referencia,
  c.nombre AS categoria, u.nombre AS organizador,
  (SELECT COUNT(*) FROM participaciones p WHERE p.lobbyId=l.id AND p.estado='CONFIRMADA') AS participantesConfirmados
  FROM lobbies l JOIN categorias c ON c.id=l.categoriaId JOIN usuarios u ON u.id=l.organizadorId
  WHERE l.id=? AND (l.organizadorId=? OR
  (l.visibilidad='PUBLICO' AND l.estado NOT IN ('PENDIENTE_MODERACION','BLOQUEADO')) OR
- (l.visibilidad='PRIVADO' AND EXISTS(SELECT 1 FROM participaciones p WHERE p.lobbyId=l.id AND p.usuarioId=? AND p.estado IN ('PENDIENTE','CONFIRMADA'))))`, q.id,q.usuarioId,q.usuarioId);
+ EXISTS(SELECT 1 FROM participaciones p WHERE p.lobbyId=l.id AND p.usuarioId=? AND (
+     (l.visibilidad='PRIVADO' AND l.estado NOT IN ('PENDIENTE_MODERACION','BLOQUEADO') AND p.estado IN ('PENDIENTE','CONFIRMADA')) OR
+     (l.canceladoEn IS NOT NULL AND p.estado='CONFIRMADA'))))`, q.usuarioId,q.usuarioId,q.id,q.usuarioId,q.usuarioId);
 if (!l) return fail("LOBBY_NOT_FOUND", "Lobby no disponible");
 return ok("OK", "Lobby encontrado", l);
 })();
