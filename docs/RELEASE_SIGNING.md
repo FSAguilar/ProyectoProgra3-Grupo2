@@ -1,6 +1,6 @@
 # Firma de release de VamosPues
 
-VamosPues 0.2.5 tiene código de versión 2 e identificador `com.upb.vamospues`. El AAB firmado se entrega al docente. El APK firmado se usa en Firebase App Distribution para la distribución privada.
+VamosPues 0.3.0 tiene código de versión 3 e identificador `com.upb.vamospues`. El AAB firmado se entrega al docente. El APK firmado se usa en Firebase App Distribution para la distribución privada.
 
 ## Configuración local
 
@@ -38,7 +38,7 @@ aapt2 dump badging app/build/outputs/apk/release/app-release.apk | Select-String
 java -jar bundletool.jar dump manifest --bundle=app/build/outputs/bundle/release/app-release.aab
 ```
 
-Comprueba que `jarsigner` verifique el AAB y que `apksigner` verifique el APK. Compara las tres huellas SHA-256 ignorando mayúsculas y separadores. Comprueba en los manifiestos `com.upb.vamospues`, `versionName=0.2.5` y `versionCode=2`.
+Comprueba que `jarsigner` verifique el AAB y que `apksigner` verifique el APK. Compara las tres huellas SHA-256 ignorando mayúsculas y separadores. Comprueba en los manifiestos `com.upb.vamospues`, `versionName=0.3.0` y `versionCode=3`.
 
 Release fija `MODO_DEMO=false`. R8 está habilitado con `packageScope = setOf("androidx.**")` y `android.r8.gradual.support=true`. Conserva el `mapping.txt` de cada compilación distribuida junto con los artefactos y la referencia del código fuente.
 
